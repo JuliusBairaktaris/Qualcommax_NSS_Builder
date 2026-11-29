@@ -176,8 +176,10 @@ jobs:
           # The runner image carries third-party apt repos the build has no use for,
           # and their indexes intermittently fail to verify; the install below is the
           # step that has to succeed.
-          sudo apt-get update || true
-          sudo apt-get install -y \
+          # The Ubuntu mirrors fail now and then; one failed fetch would
+          # discard the whole release.
+          sudo apt-get -o Acquire::Retries=5 update || true
+          sudo apt-get -o Acquire::Retries=5 install -y \
             bzip2 g++ gawk gcc git glibc-source libncurses-dev make rsync
 
       - name: Checkout OpenWrt source
