@@ -36,6 +36,11 @@ CONFIG_ALL_KMODS=y
 ## picker's custom builds (custom.yml) run from.
 CONFIG_IB=y
 CONFIG_IB_STANDALONE=y
+## Every target-dependent ("nonshared") package as well: libstdcpp6,
+## libatomic1, iptables-*, qosify, uqmi and the like are served by the
+## OpenWrt target feed, which the image replaces with this build's own, so
+## only this build can offer them (as the OpenWrt buildbot's ALL_NONSHARED).
+CONFIG_ALL_NONSHARED=y
 
 ## Kernel Build Options
 CONFIG_BUILD_PATENTED=y

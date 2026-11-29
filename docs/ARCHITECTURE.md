@@ -25,7 +25,7 @@ flowchart LR
 | `build` | `scripts/prepare-build.sh` | One job per group. Checks out the source at the resolved commit, sets up feeds, patches, config and overlays, restores the caches, builds, and uploads the sysupgrade images, `sha256sums-<group>.txt`, `config-<group>.buildinfo`, the standalone ImageBuilder `imagebuilder-<group>.tar.zst` and the overlay `files-<group>.tar.gz` into the draft, and its target packages, `profiles.json` and manifests as a workflow artifact. |
 | `publish` | | Publishes the draft once every job succeeded and marks it latest. If any job failed, it deletes the draft. |
 | `prune` | `scripts/prune-releases.sh` | Keeps the newest `KEEP` releases of each prefix. |
-| `feed` | `scripts/publish-site.sh` | Pushes each build's target packages (kernel, every kmod, signed `packages.adb`) to `gh-pages` at `<tag>/<group>/`, where the image's `997-kmod-feed` uci-defaults points, drops the feeds of releases that no longer exist, and writes the image picker (`site/`) with `releases.json` and `<tag>/boards.json`. |
+| `feed` | `scripts/publish-site.sh` | Pushes each build's target packages (kernel, every kmod, every nonshared package, signed `packages.adb`) to `gh-pages` at `<tag>/<group>/`, where the image's `997-kmod-feed` uci-defaults points, drops the feeds of releases that no longer exist, and writes the image picker (`site/`) with `releases.json` and `<tag>/boards.json`. |
 
 ## Image picker, custom images and updates
 
