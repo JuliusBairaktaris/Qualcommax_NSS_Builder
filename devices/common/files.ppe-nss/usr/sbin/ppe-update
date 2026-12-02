@@ -290,7 +290,12 @@ cmd_auto() {
 # boot and is shown in LuCI.
 cmd_restore() {
 	[ -s "$STATE/packages" ] || return 0
-	lock -n /var/lock/ppe-update || return 0
+	# lock leaves a process behind that holds the lock: it gets none of the
+	# caller's descriptors, or an ssh session that ran restore would not close,
+	# and it lets go when restore ends, or a later restore would do nothing
+	# until the next boot.
+	lock -n /var/lock/ppe-update </dev/null >/dev/null 2>&1 || return 0
+	trap 'lock -u /var/lock/ppe-update' EXIT
 	# The network comes up after boot; retry for up to an hour, until a feed
 	# can be read. A feed that cannot be read then only fails its own packages:
 	# they stay in the list for the next boot. Why it waits goes to the log and,
