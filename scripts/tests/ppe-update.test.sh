@@ -92,14 +92,38 @@ check "a forced update flashes without the check" \
 rm -f "$tmp/untrusted"
 check "preflight passes a trusted feed" "0" "$(ppe "$given; preflight; echo \$?")"
 
-# Case 5: a library the new image ships under another ABI version is no extra,
-# and no feed of the new release has its old name. One the image does not ship
-# stays, as do the other packages.
-printf '%s\n' libubox20261231 libuci20250120 usteer >"$tmp/manifest"
-check "extras drops the libraries the new image ships under another version" \
-  "bash libbar20240101 " \
-  "$(printf '%s\n' bash libubox20261127 '!libubox20261127' libbar20240101 |
-    ppe "abi_renamed '$tmp/manifest'" | tr '\n' ' ')"
+# Case 5: a package of the image that the new image ships under another ABI
+# version is no extra, and no feed of the new release has its old name. apk
+# names the base: libopenssl3 provides libopenssl. A variant (dnsmasq-full), a
+# package added on top of the image (libfoo3) and one the new image no longer
+# ships (libbar2) stay.
+printf '%s\n' libubox20261127 libopenssl3 libnghttp2-14 dnsmasq-full libbar2 >"$tmp/rom-world"
+cat >"$tmp/installed" <<'DB'
+P:libubox20261127
+p:libubox libubox-any
+
+P:libopenssl3
+p:libopenssl libopenssl-any
+
+P:libnghttp2-14
+p:libnghttp2 libnghttp2-any
+
+P:dnsmasq-full
+p:dnsmasq
+
+P:libbar2
+p:libbar
+
+P:libfoo3
+p:libfoo
+DB
+printf '%s\n' libubox20261231 libopenssl4 libnghttp2-15 dnsmasq libfoo4 usteer >"$tmp/manifest"
+check "extras drops the image's packages the new image ships under another ABI version" \
+  "bash dnsmasq-full libbar2 !libbar2 libfoo3 " \
+  "$(printf '%s\n' bash libubox20261127 '!libubox20261127' libopenssl3 libnghttp2-14 \
+      dnsmasq-full libbar2 '!libbar2' libfoo3 |
+    PPE_ROM_WORLD="$tmp/rom-world" PPE_APK_DB="$tmp/installed" \
+      ppe "abi_renamed '$tmp/manifest'" | tr '\n' ' ')"
 
 # Case 6: start returns at once and holds none of the caller's descriptors, or
 # rpcd would not answer LuCI before the update ends. The reader of the pipe

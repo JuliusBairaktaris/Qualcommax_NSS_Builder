@@ -81,8 +81,9 @@ newer() {
 # World entries the new image does not install by itself, and the packages of
 # this image that were removed, as conflicts so the new image drops them too.
 # Repository tags go: the ImageBuilder's @snapshot is not a feed on the router.
-# ABI-versioned libraries (libubox20261127) that the new image ships under
-# another version go too: they are not extras, and no new feed has the old name.
+# ABI-versioned packages of this image (libubox20261127, libopenssl3) that the
+# new image ships under another version go too: they are not extras, and no new
+# feed has the old name.
 extras() {
 	sed 's/[@<>=~].*//' /etc/apk/world | sort -u >"$WORK/world"
 	{
@@ -92,13 +93,35 @@ extras() {
 	} | sort -u | abi_renamed "$WORK/manifest"
 }
 
-# Drops names ending in an 8-digit ABI version when the manifest $1 has the
-# same library under another version.
+# Drops the packages of this image that carry an ABI version, when the manifest
+# $1 has the same package under another one. apk names the base: a package
+# built with an ABI version provides its name without it (libopenssl3 provides
+# libopenssl). Packages added on top of the image are left alone.
 abi_renamed() {
-	awk -v abi='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]$' '
-		FILENAME != "-" { if (match($0, abi)) lib[substr($0, 1, RSTART - 1)] = 1; next }
+	awk -v rom="${PPE_ROM_WORLD:-/rom/etc/apk/world}" \
+		-v db="${PPE_APK_DB:-/lib/apk/db/installed}" '
+		function abi(s) { return s ~ /^-?[0-9][0-9.-]*$/ }
+		BEGIN {
+			while ((getline l <rom) > 0) { sub(/[@<>=~].*/, "", l); image[l] = 1 }
+			while ((getline l <db) > 0) {
+				if (l ~ /^P:/) name = substr(l, 3)
+				else if (l ~ /^p:/ && (name in image)) {
+					k = split(substr(l, 3), pv, " ")
+					for (i = 1; i <= k; i++) {
+						p = pv[i]; sub(/[=<>~].*/, "", p)
+						if (p != name && index(name, p) == 1 && abi(substr(name, length(p) + 1)))
+							base[name] = p
+					}
+				}
+			}
+		}
+		FILENAME != "-" { new[$0] = 1; next }
 		{ n = $0; sub(/^!/, "", n) }
-		match(n, abi) && (substr(n, 1, RSTART - 1) in lib) { next }
+		n in base {
+			b = base[n]
+			for (m in new)
+				if (m != n && index(m, b) == 1 && abi(substr(m, length(b) + 1))) next
+		}
 		{ print }
 	' "$1" -
 }
