@@ -11,8 +11,9 @@
 # Packages installed on top of the image, and those removed from it, are written
 # to /etc/ppe-update/packages before the flash and applied again from the new
 # release's feeds after it. An update stops before the flash when one of them
-# cannot be installed from the new release, or when the feeds of the new release
-# cannot be read; -f flashes anyway.
+# cannot be installed from the new release, or when that cannot be checked: the
+# new release's own feed cannot be read, or a package is not found while another
+# feed cannot be read; -f flashes anyway.
 
 [ -r "${PPE_RELEASE:=/etc/ppe-release}" ] && . "$PPE_RELEASE"
 
@@ -26,19 +27,26 @@ BOARD=$(cat /tmp/sysinfo/board_name 2>/dev/null)
 log() { logger -t ppe-update "$*"; echo "$*" >&2; }
 die() { log "$*"; exit 2; }
 
+# Fetches $1 to $2. On failure FETCH_ERR holds the reason uclient-fetch gave and
+# nothing is left at $2. Not -q: it hides the HTTP status of a failed request.
 fetch() {
-	uclient-fetch -q -T 30 -O "$2" "$1" 2>/dev/null
+	mkdir -p "$WORK"
+	uclient-fetch -T 30 -O "$2" "$1" 2>"$WORK/fetch.err" && return 0
+	FETCH_ERR=$(grep -vE '^(Downloading|Connecting|Writing|Download completed)|%' "$WORK/fetch.err" | tail -n1)
+	FETCH_ERR=${FETCH_ERR:-uclient-fetch failed}
+	rm -f "$2"
+	return 1
 }
 
 # Fetches the release list into $WORK/releases.json, following a move of the site.
 index() {
 	[ -n "$TAG" ] && [ -n "$SITE" ] || die "this image was not built by the builder (no /etc/ppe-release)"
 	mkdir -p "$WORK"
-	fetch "$SITE/releases.json" "$WORK/releases.json" || die "cannot fetch $SITE/releases.json"
+	fetch "$SITE/releases.json" "$WORK/releases.json" || die "cannot fetch $SITE/releases.json: $FETCH_ERR"
 	moved=$(jsonfilter -i "$WORK/releases.json" -e '@.moved')
 	if [ -n "$moved" ] && [ "$moved" != "$SITE" ]; then
 		SITE=$moved
-		fetch "$SITE/releases.json" "$WORK/releases.json" || die "cannot fetch $SITE/releases.json"
+		fetch "$SITE/releases.json" "$WORK/releases.json" || die "cannot fetch $SITE/releases.json: $FETCH_ERR"
 	fi
 }
 
@@ -64,7 +72,7 @@ lookup() {
 	LATEST=${1:-$(pick)}
 	[ -n "$LATEST" ] || die "releases.json names no latest release"
 	LATEST_TIME=$(jsonfilter -i "$WORK/releases.json" -e "@.releases[@.tag='$LATEST'].time")
-	fetch "$SITE/$LATEST/boards.json" "$WORK/boards.json" || die "cannot fetch the board list of $LATEST"
+	fetch "$SITE/$LATEST/boards.json" "$WORK/boards.json" || die "cannot fetch the board list of $LATEST: $FETCH_ERR"
 	NEWGROUP=$GROUP
 	[ -n "$(jsonfilter -i "$WORK/boards.json" -e "@[@.board='$BOARD' && @.group='$NEWGROUP'].image")" ] ||
 		NEWGROUP=$(jsonfilter -i "$WORK/boards.json" -e "@[@.board='$BOARD'].group" | head -n1)
@@ -105,14 +113,32 @@ unresolved() {
 		-e 's/^  \([^ ]*\)-[0-9][^ ]*:$/\1/p' "$1" | sort -u
 }
 
+# The feeds an apk update with the output $1 could not read, a URL a line.
+dead_feeds() {
+	sed -n 's/^WARNING: updating and opening \([^ ]*\): .*/\1/p' "$1"
+}
+
+# The reason apk gave in the output $1 for not reading the feed $2.
+feed_error() {
+	grep -F "opening $2: " "$1" | sed 's/^[^ ]* updating and opening [^ ]*: //' | head -n1
+}
+
+# Joins the lines of stdin with spaces.
+words() {
+	tr '\n' ' ' | sed 's/ $//'
+}
+
 # Resolves the kept packages against the feeds of $LATEST in an empty root, as
 # the first boot of the new image does, and lists in $WORK/missing those that
 # cannot be installed. The new image's own packages count as present: they are
 # installed already and the release does not publish all of them as a feed.
 # The result is cached per release and package list. Returns 1 with the reason
-# in $WORK/check.err when the feeds cannot be read: nothing was checked then.
+# in $WORK/check.err when the release's own feed cannot be read, or when a
+# package is not found while another feed could not be read: nothing was
+# checked then. A feed that cannot be read but is not needed is named in
+# $WORK/check.dead and does not stop the check.
 preflight() {
-	rm -f "$WORK/check.err"
+	rm -f "$WORK/check.err" "$WORK/check.dead"
 	extras >"$WORK/extras"
 	key=$(cat "$WORK/extras" | md5sum | cut -c1-8)
 	[ -f "$WORK/missing.$LATEST.$key" ] && { cp "$WORK/missing.$LATEST.$key" "$WORK/missing"; return 0; }
@@ -128,19 +154,36 @@ preflight() {
 	set -- --root "$sim" --arch "$(cat "$ROOT/etc/apk/arch")" --keys-dir "$ROOT/etc/apk/keys" \
 		--repositories-file "$WORK/repositories" --no-logfile
 	[ -d "$sim/lib/apk/db" ] || apk add "$@" --initdb >/dev/null 2>&1 || die "cannot set up the package check"
-	if ! apk update "$@" >"$WORK/check.log" 2>&1; then
+	# apk loads every feed it can read and names each one it cannot. A
+	# failure that names no feed leaves nothing checked.
+	if ! apk update "$@" >"$WORK/check.log" 2>&1 && ! grep -q '^WARNING: updating and opening ' "$WORK/check.log"; then
+		echo "cannot read the package feeds of $LATEST: $(tail -n1 "$WORK/check.log")" >"$WORK/check.err"
+		return 1
+	fi
+	dead=$(dead_feeds "$WORK/check.log")
+	feed="$SITE/$LATEST/$NEWGROUP/packages.adb"
+	if echo "$dead" | grep -qxF "$feed"; then
 		# The image trusts the key of the build it came from. A release
 		# signed with another key installs its packages once it runs.
-		if grep -q UNTRUSTED "$WORK/check.log"; then
+		if grep -qF "$feed: UNTRUSTED" "$WORK/check.log"; then
 			echo "the package feeds of $LATEST are signed with a key this image does not trust" >"$WORK/check.err"
 		else
-			echo "cannot read the package feeds of $LATEST" >"$WORK/check.err"
+			echo "cannot read the package feed of $LATEST: $(feed_error "$WORK/check.log" "$feed")" >"$WORK/check.err"
 		fi
 		return 1
 	fi
 	# shellcheck disable=SC2086
 	apk add "$@" --simulate $pkgs >"$WORK/check.log" 2>&1 ||
 		unresolved "$WORK/check.log" | grep -vxF -f "$WORK/manifest" | grep -xF "$pkgs" >"$WORK/missing"
+	if [ -n "$dead" ]; then
+		# A package no readable feed has may be in one that could not be read.
+		if [ -s "$WORK/missing" ]; then
+			echo "cannot tell whether $(tr '\n' ' ' <"$WORK/missing")can be installed: cannot read $(echo "$dead" | words)" >"$WORK/check.err"
+			return 1
+		fi
+		echo "$dead" >"$WORK/check.dead"
+		return 0
+	fi
 	rm -f "$WORK"/missing.*
 	cp "$WORK/missing" "$WORK/missing.$LATEST.$key"
 }
@@ -148,6 +191,7 @@ preflight() {
 cmd_status() {
 	auto=$(uci -q get ppe-update.main.auto)
 	pending=$(tr "\n" " " 2>/dev/null <"$STATE/packages")
+	waiting=$(cat "$WORK/restore.err" 2>/dev/null)
 	# die() exits, so each step that can fail runs in a subshell of its own.
 	(
 		lookup
@@ -163,12 +207,12 @@ cmd_status() {
 		else
 			avail=false
 		fi
-		printf '{"board":"%s","current":"%s","group":"%s","latest":"%s","latest_time":%s,"update":%s,"image":"%s","size":%s,"extras":"%s","missing":"%s","checked":%s,"check_error":"%s","pending":"%s","auto":"%s"}\n' \
+		printf '{"board":"%s","current":"%s","group":"%s","latest":"%s","latest_time":%s,"update":%s,"image":"%s","size":%s,"extras":"%s","missing":"%s","checked":%s,"check_error":"%s","pending":"%s","restore_error":"%s","auto":"%s"}\n' \
 			"$BOARD" "$TAG" "$GROUP" "$LATEST" "${LATEST_TIME:-0}" "$avail" "$IMAGE" "${SIZE:-0}" \
-			"$(extras | tr '\n' ' ')" "$missing" "$checked" "$why" "$pending" "${auto:-0}"
+			"$(extras | tr '\n' ' ')" "$missing" "$checked" "$why" "$pending" "$waiting" "${auto:-0}"
 	) 2>/dev/null ||
-		printf '{"board":"%s","current":"%s","group":"%s","error":"cannot reach the release list","pending":"%s","auto":"%s"}\n' \
-			"$BOARD" "$TAG" "$GROUP" "$pending" "${auto:-0}"
+		printf '{"board":"%s","current":"%s","group":"%s","error":"cannot reach the release list","pending":"%s","restore_error":"%s","auto":"%s"}\n' \
+			"$BOARD" "$TAG" "$GROUP" "$pending" "$waiting" "${auto:-0}"
 }
 
 cmd_check() {
@@ -176,6 +220,7 @@ cmd_check() {
 	if newer; then
 		echo "update available: $TAG -> $LATEST ($IMAGE)"
 		preflight || die "$(cat "$WORK/check.err"); the kept packages were not checked"
+		[ -s "$WORK/check.dead" ] && echo "cannot read, not needed: $(words <"$WORK/check.dead")"
 		x=$(grep -vxF -f "$WORK/missing" "$WORK/extras" | tr '\n' ' ')
 		[ -n "$x" ] && echo "kept after the update: $x"
 		[ -s "$WORK/missing" ] && echo "not available in $LATEST: $(tr '\n' ' ' <"$WORK/missing")"
@@ -195,6 +240,7 @@ cmd_update() {
 			die "$(cat "$WORK/check.err"); the kept packages were not checked - staying on $TAG (ppe-update update -f flashes anyway)"
 		log "$(cat "$WORK/check.err"); flashing without the package check"
 	fi
+	[ -s "$WORK/check.dead" ] && log "cannot read, not needed: $(words <"$WORK/check.dead")"
 	if [ -s "$WORK/missing" ] && [ "$2" != "-f" ]; then
 		die "$LATEST cannot install $(tr '\n' ' ' <"$WORK/missing")- staying on $TAG (ppe-update update -f flashes anyway)"
 	fi
@@ -202,7 +248,7 @@ cmd_update() {
 	[ "${SIZE:-0}" -gt 0 ] && [ "$free" -gt $((SIZE * 3)) ] || die "not enough free memory for a $SIZE byte image"
 
 	log "downloading $IMAGE from $LATEST"
-	fetch "https://github.com/$REPO/releases/download/$LATEST/$IMAGE" "$WORK/$IMAGE" || die "download failed"
+	fetch "https://github.com/$REPO/releases/download/$LATEST/$IMAGE" "$WORK/$IMAGE" || die "cannot download $IMAGE: $FETCH_ERR"
 	[ "$(sha256sum "$WORK/$IMAGE" | cut -d' ' -f1)" = "$SHA256" ] || { rm -f "$WORK/$IMAGE"; die "checksum mismatch"; }
 	sysupgrade -T "$WORK/$IMAGE" >/dev/null 2>&1 || { rm -f "$WORK/$IMAGE"; die "sysupgrade rejects $IMAGE"; }
 
@@ -245,13 +291,27 @@ cmd_auto() {
 cmd_restore() {
 	[ -s "$STATE/packages" ] || return 0
 	lock -n /var/lock/ppe-update || return 0
-	# The network comes up after boot; retry for up to an hour.
+	# The network comes up after boot; retry for up to an hour, until a feed
+	# can be read. A feed that cannot be read then only fails its own packages:
+	# they stay in the list for the next boot. Why it waits goes to the log and,
+	# for LuCI, to $WORK/restore.err.
+	mkdir -p "$WORK"
 	i=0
-	until apk update >/dev/null 2>&1; do
+	until apk update >"$WORK/restore.log" 2>&1 ||
+		grep -q '[1-9][0-9]* distinct packages available' "$WORK/restore.log"; do
 		i=$((i + 1))
-		[ $i -lt 120 ] || die "no package feed reachable; the list stays in $STATE/packages"
+		why=$(sed -n 's/^WARNING: updating and opening //p' "$WORK/restore.log" | head -n3 | words)
+		why=${why:-$(tail -n1 "$WORK/restore.log")}
+		echo "$why" >"$WORK/restore.err"
+		[ $i -lt 120 ] || die "no package feed can be read ($why); the list stays in $STATE/packages"
+		if [ $i -eq 1 ] || [ $((i % 10)) -eq 0 ]; then
+			log "waiting for the package feeds, try $i of 120: $why"
+		fi
 		sleep 30
 	done
+	rm -f "$WORK/restore.err"
+	dead=$(dead_feeds "$WORK/restore.log")
+	[ -z "$dead" ] || log "cannot read $(echo "$dead" | words); installing from the other feeds"
 	# shellcheck disable=SC2046
 	if apk add $(cat "$STATE/packages"); then
 		log "reinstalled: $(tr '\n' ' ' <"$STATE/packages")"
