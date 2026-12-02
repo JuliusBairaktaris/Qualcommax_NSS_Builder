@@ -81,13 +81,26 @@ newer() {
 # World entries the new image does not install by itself, and the packages of
 # this image that were removed, as conflicts so the new image drops them too.
 # Repository tags go: the ImageBuilder's @snapshot is not a feed on the router.
+# ABI-versioned libraries (libubox20261127) that the new image ships under
+# another version go too: they are not extras, and no new feed has the old name.
 extras() {
 	sed 's/[@<>=~].*//' /etc/apk/world | sort -u >"$WORK/world"
 	{
 		grep -vxF -f "$WORK/manifest" "$WORK/world"
 		sed 's/[@<>=~].*//' /rom/etc/apk/world 2>/dev/null | grep -v '^!' |
 			grep -vxF -f "$WORK/world" | sed 's/^/!/'
-	} | sort -u
+	} | sort -u | abi_renamed "$WORK/manifest"
+}
+
+# Drops names ending in an 8-digit ABI version when the manifest $1 has the
+# same library under another version.
+abi_renamed() {
+	awk -v abi='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]$' '
+		FILENAME != "-" { if (match($0, abi)) lib[substr($0, 1, RSTART - 1)] = 1; next }
+		{ n = $0; sub(/^!/, "", n) }
+		match(n, abi) && (substr(n, 1, RSTART - 1) in lib) { next }
+		{ print }
+	' "$1" -
 }
 
 # The packages apk names as not installable in its "unable to select" report:

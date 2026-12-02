@@ -92,7 +92,16 @@ check "a forced update flashes without the check" \
 rm -f "$tmp/untrusted"
 check "preflight passes a trusted feed" "0" "$(ppe "$given; preflight; echo \$?")"
 
-# Case 5: start returns at once and holds none of the caller's descriptors, or
+# Case 5: a library the new image ships under another ABI version is no extra,
+# and no feed of the new release has its old name. One the image does not ship
+# stays, as do the other packages.
+printf '%s\n' libubox20261231 libuci20250120 usteer >"$tmp/manifest"
+check "extras drops the libraries the new image ships under another version" \
+  "bash libbar20240101 " \
+  "$(printf '%s\n' bash libubox20261127 '!libubox20261127' libbar20240101 |
+    ppe "abi_renamed '$tmp/manifest'" | tr '\n' ' ')"
+
+# Case 6: start returns at once and holds none of the caller's descriptors, or
 # rpcd would not answer LuCI before the update ends. The reader of the pipe
 # sees its end only when every writer has closed it.
 begin=$(date +%s)
