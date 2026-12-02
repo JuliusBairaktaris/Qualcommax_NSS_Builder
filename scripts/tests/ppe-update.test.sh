@@ -10,7 +10,10 @@ set -euo pipefail
 here="$(cd "$(dirname -- "$0")" && pwd)"
 script="$here/../../devices/common/files.ppe-nss/usr/sbin/ppe-update"
 tmp="$(mktemp -d)"
-trap 'rm -rf "$tmp"' EXIT
+# The start cases leave updates running that append their exit line to
+# $tmp/log up to five seconds after their check: removing $tmp while one does
+# fails with "Directory not empty", so the removal is tried again.
+trap 'for _ in 1 2 3 4 5 6; do rm -rf "$tmp" 2>/dev/null && break; sleep 1; done; rm -rf "$tmp"' EXIT
 fail=0
 
 check() {
@@ -58,7 +61,14 @@ case " \$* " in *" kmod-ath10k-ct-smallbuffers "*) exit 1 ;; esac
 case " \$* " in *" pbr "*) case " \$* " in *" !ip-tiny "*) ;; *) exit 1 ;; esac ;; esac
 echo "\$*" >>"$tmp/added"
 STUB
-printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/lock"
+# The stub lock records its calls and, as lock does, leaves a process behind
+# with the caller's descriptors.
+cat >"$tmp/bin/lock" <<STUB
+#!/bin/sh
+echo "\$*" >>"$tmp/locks"
+[ "\$1" = -n ] && PATH=/usr/bin:/bin sleep 3 &
+exit 0
+STUB
 printf '#!/bin/sh\nexit 0\n' >"$tmp/bin/logger"
 chmod +x "$tmp/bin/"*
 
@@ -79,6 +89,14 @@ ppe cmd_restore
 check "restore clears an installed list" "absent" \
   "$([[ -e "$tmp/state/packages" ]] && echo present || echo absent)"
 check "restore installs it in one transaction" "!ip-tiny pbr tailscale" "$(cat "$tmp/added")"
+check "restore lets go of its lock when it ends" \
+  "-n /var/lock/ppe-update -u /var/lock/ppe-update" "$(tail -n2 "$tmp/locks" | tr '\n' ' ' | sed 's/ $//')"
+# The process lock leaves behind must not keep the caller's stdout, or an ssh
+# session that ran restore would not close.
+printf '%s\n' tailscale >"$tmp/state/packages"
+begin=$(date +%s)
+ppe cmd_restore | cat
+check "restore's lock does not keep the caller's stdout" "1" "$(( $(date +%s) - begin < 3 ))"
 
 # Case 4: feeds signed with another key are named as that, and stop an update
 # unless it is forced. The router's world is not on this host, so the kept
@@ -192,6 +210,7 @@ printf '%s\n' tailscale >"$tmp/state/packages"
 rm -f "$tmp/added" "$tmp/slept"
 fast cmd_restore 2>"$tmp/restore.log" && code=0 || code=$?
 check "restore gives up after an hour of tries" "2 119" "$code $(wc -l <"$tmp/slept" | tr -d ' ')"
+check "restore lets go of its lock when it gives up" "-u /var/lock/ppe-update" "$(tail -n1 "$tmp/locks")"
 check "restore names why it gave up" \
   "no package feed can be read (https://example/r2/g/packages.adb: I/O error); the list stays in $tmp/state/packages" \
   "$(tail -n1 "$tmp/restore.log")"
