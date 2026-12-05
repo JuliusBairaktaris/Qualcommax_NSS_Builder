@@ -83,10 +83,16 @@ newer() {
 # World entries the new image does not install by itself, and the packages of
 # this image that were removed, as conflicts so the new image drops them too.
 # Repository tags go: the ImageBuilder's @snapshot is not a feed on the router.
+# A package of this image's own set (/rom/etc/apk/world without the @snapshot
+# additions of a custom image) that the new image lacks is one the new image
+# dropped, as a kmod of the old kernel or a library of an old ABI, and is not
+# kept.
 extras() {
 	sed 's/[@<>=~].*//' "$ROOT/etc/apk/world" | sort -u >"$WORK/world"
+	grep -v '@' "$ROOT/rom/etc/apk/world" 2>/dev/null | grep -v '^!' |
+		sed 's/[<>=~].*//' | sort -u >"$WORK/image"
 	{
-		grep -vxF -f "$WORK/manifest" "$WORK/world"
+		grep -vxF -f "$WORK/manifest" "$WORK/world" | grep -vxF -f "$WORK/image"
 		sed 's/[@<>=~].*//' "$ROOT/rom/etc/apk/world" 2>/dev/null | grep -v '^!' |
 			grep -vxF -f "$WORK/world" | sed 's/^/!/'
 	} | sort -u

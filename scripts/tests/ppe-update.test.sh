@@ -145,4 +145,20 @@ check "a kernel change checks the kept kmods against the new release's feed" \
   "$(tr '\n' ' ' <"$tmp/work6/repositories")"
 check "a kmod the new kernel's feed lacks is named as missing" "kmod-gone" "$(cat "$tmp/work6/missing")"
 
+# Case 7: from a 6.18 image to a 7.3 one. The running image's own packages
+# that the new image no longer has (a kmod only the old kernel builds, a
+# library of an older ABI) were dropped by the new image and are not kept;
+# what a custom image added (tagged @snapshot in its world), what was added
+# with apk and what was removed still are.
+root7="$tmp/root7"
+mkdir -p "$root7/etc/apk" "$root7/rom/etc/apk"
+printf '%s\n' kernel=6.18.66~old-r1 kmod-crypto-michael-mic libubus20261028 dnsmasq bash@snapshot \
+  >"$root7/rom/etc/apk/world"
+printf '%s\n' kernel=6.18.66~old-r1 kmod-crypto-michael-mic libubus20261028 bash tailscale '!dnsmasq' \
+  >"$root7/etc/apk/world"
+# shellcheck disable=SC2016
+given7='mkdir -p "$WORK"; printf "%s\n" kernel libubus20261123 dnsmasq >"$WORK/manifest"'
+check "a kernel change keeps only what was added or removed" "!dnsmasq bash tailscale" \
+  "$(PPE_ROOT="$root7" ppe "$given7; extras" | tr '\n' ' ' | sed 's/ $//')"
+
 exit "$fail"
