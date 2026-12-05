@@ -17,6 +17,8 @@
 [ -r "${PPE_RELEASE:=/etc/ppe-release}" ] && . "$PPE_RELEASE"
 
 STATE=${PPE_STATE:-/etc/ppe-update}
+# The tests point ROOT at a directory that stands in for the router's /.
+ROOT=${PPE_ROOT:-}
 WORK=${PPE_WORK:-/tmp/ppe-update}
 LOG=${PPE_LOG:-/tmp/ppe-update.log}
 BOARD=$(cat /tmp/sysinfo/board_name 2>/dev/null)
@@ -82,10 +84,10 @@ newer() {
 # this image that were removed, as conflicts so the new image drops them too.
 # Repository tags go: the ImageBuilder's @snapshot is not a feed on the router.
 extras() {
-	sed 's/[@<>=~].*//' /etc/apk/world | sort -u >"$WORK/world"
+	sed 's/[@<>=~].*//' "$ROOT/etc/apk/world" | sort -u >"$WORK/world"
 	{
 		grep -vxF -f "$WORK/manifest" "$WORK/world"
-		sed 's/[@<>=~].*//' /rom/etc/apk/world 2>/dev/null | grep -v '^!' |
+		sed 's/[@<>=~].*//' "$ROOT/rom/etc/apk/world" 2>/dev/null | grep -v '^!' |
 			grep -vxF -f "$WORK/world" | sed 's/^/!/'
 	} | sort -u
 }
@@ -115,9 +117,9 @@ preflight() {
 	sed -e '/^[[:space:]]*#/d' -e '/^[[:space:]]*$/d' \
 		-e "s|^.*/$TAG/$GROUP/packages\.adb\$|$SITE/$LATEST/$NEWGROUP/packages.adb|" \
 		-e "s|^.*/targets/.*/packages/packages\.adb\$|$SITE/$LATEST/$NEWGROUP/packages.adb|" \
-		/etc/apk/repositories.d/*.list /etc/apk/repositories 2>/dev/null | sort -u >"$WORK/repositories"
+		"$ROOT"/etc/apk/repositories.d/*.list "$ROOT/etc/apk/repositories" 2>/dev/null | sort -u >"$WORK/repositories"
 	sim="$WORK/sim"
-	set -- --root "$sim" --arch "$(cat /etc/apk/arch)" --keys-dir /etc/apk/keys \
+	set -- --root "$sim" --arch "$(cat "$ROOT/etc/apk/arch")" --keys-dir "$ROOT/etc/apk/keys" \
 		--repositories-file "$WORK/repositories" --no-logfile
 	[ -d "$sim/lib/apk/db" ] || apk add "$@" --initdb >/dev/null 2>&1 || die "cannot set up the package check"
 	if ! apk update "$@" >"$WORK/check.log" 2>&1; then

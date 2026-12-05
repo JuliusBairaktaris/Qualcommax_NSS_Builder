@@ -111,4 +111,38 @@ chmod +x "$tmp/start"
 check "start has closed its pipes when it exits" "0 of 200 runs left a pipe open when the command exited" \
   "$(taskset -c 0 python3 "$here/exec-eof.py" 200 "$tmp/start")"
 
+# Case 6: a kernel change. The running image's kmods are built for its own
+# kernel and served by its own release's feed; a kmod added on top of it is
+# checked against the feed of the new release, which carries the new kernel's
+# build of it. The stub apk resolves a kmod only from a repository list that
+# names the new release's feed and not the old one, and the new kernel's feed
+# lacks kmod-gone.
+root="$tmp/root"
+mkdir -p "$root/etc/apk/repositories.d" "$root/etc/apk/keys" "$root/rom/etc/apk" "$tmp/bin6"
+printf '%s\n' kernel kmod-ath11k-ahb >"$root/rom/etc/apk/world"
+printf '%s\n' kernel kmod-ath11k-ahb kmod-gone kmod-wireguard-extra >"$root/etc/apk/world"
+printf '%s\n' '# auto-generated' https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/base/packages.adb \
+  https://site/r1/grp/packages.adb >"$root/etc/apk/repositories.d/distfeeds.list"
+echo aarch64_cortex-a53 >"$root/etc/apk/arch"
+cat >"$tmp/bin6/apk" <<STUB
+#!/bin/sh
+repos=
+prev=
+for a in "\$@"; do [ "\$prev" = --repositories-file ] && repos=\$a; prev=\$a; done
+case " \$* " in *" --initdb "*|*" update "*) exit 0 ;; esac
+grep -q '/r1/' "\$repos" && { echo 'ERROR: unable to select packages:'; echo '  kmod-wireguard-extra-6.18.66-r1:'; echo '    breaks: kernel=7.3.7~new-r1'; exit 1; }
+grep -qx 'https://site/r2/grp/packages.adb' "\$repos" || exit 1
+case " \$* " in *" kmod-gone "*) echo 'ERROR: unable to select packages:'; echo '  kmod-gone (no such package):'; echo '    required by: world[kmod-gone]'; exit 1 ;; esac
+STUB
+printf '#!/bin/sh\nexit 0\n' >"$tmp/bin6/logger"
+chmod +x "$tmp/bin6/"*
+# shellcheck disable=SC2016
+given6='mkdir -p "$WORK"; LATEST=r2 TAG=r1 GROUP=grp NEWGROUP=grp SITE=https://site; printf "%s\n" kernel kmod-ath11k-ahb >"$WORK/manifest"'
+PATH="$tmp/bin6:$PATH" PPE_UPDATE_LIB=1 PPE_RELEASE=/dev/null PPE_ROOT="$root" PPE_STATE="$tmp/state6" \
+  PPE_WORK="$tmp/work6" sh -c ". '$script'; $given6; preflight" 2>/dev/null
+check "a kernel change checks the kept kmods against the new release's feed" \
+  "https://downloads.openwrt.org/snapshots/packages/aarch64_cortex-a53/base/packages.adb https://site/r2/grp/packages.adb " \
+  "$(tr '\n' ' ' <"$tmp/work6/repositories")"
+check "a kmod the new kernel's feed lacks is named as missing" "kmod-gone" "$(cat "$tmp/work6/missing")"
+
 exit "$fail"
