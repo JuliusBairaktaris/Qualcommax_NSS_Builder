@@ -1,5 +1,6 @@
 #
-# Every ipq60xx board with 1 GB or more of RAM, in one image set.
+# Every ipq60xx board with 1 GB or more of RAM, in one image set, except the
+# boards with a 6 MiB kernel partition (devices/ipq60xx-6m-kernel).
 #
 # Concatenated onto devices/common/config by prepare-build.sh. As for
 # ipq807x (see devices/ipq807x-1g/config), the groups split by RAM differ only
@@ -12,10 +13,6 @@ CONFIG_TARGET_PER_DEVICE_ROOTFS=y
 
 
 CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_cambiumnetworks_xe3-4=y
-CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-cs-02=y
-CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-cs-07=y
-CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_link_nn6000-v1=y
-CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_link_nn6000-v2=y
 CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_tplink_eap623-outdoor-hd-v1=y
 CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_tplink_eap620-hd-v2=y
 CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_tplink_eap620-hd-v3=y

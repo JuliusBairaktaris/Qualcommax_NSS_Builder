@@ -1,0 +1,31 @@
+#
+# The ipq60xx boards with a 6 MiB kernel partition: the JDCloud RE-CS-02,
+# RE-CS-07 and RE-SS-01 and the Link NN6000 v1 and v2 (KERNEL_SIZE := 6144k).
+# The limit is the flash layout.
+#
+# Concatenated onto devices/common/config by prepare-build.sh. The REGULAR
+# stack protector and Rust off are what devices/ipq807x-6m-kernel/config has,
+# for the same reason: with the common config the 7.3.7 FIT kernel of these
+# boards is over 6.4 MB.
+#
+
+CONFIG_TARGET_qualcommax_ipq60xx=y
+CONFIG_TARGET_MULTI_PROFILE=y
+CONFIG_TARGET_PER_DEVICE_ROOTFS=y
+
+CONFIG_KERNEL_CC_STACKPROTECTOR_STRONG=n
+CONFIG_KERNEL_CC_STACKPROTECTOR_REGULAR=y
+
+CONFIG_RUST_TOOLCHAINOPTS=y
+# CONFIG_KERNEL_RUST is not set
+
+CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-cs-02=y
+CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-cs-07=y
+CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01=y
+CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_link_nn6000-v1=y
+CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_link_nn6000-v2=y
+
+# Compressed swap in RAM for the 512 MB RE-SS-01, as in ipq60xx-512m; built
+# as a package so the board's DEVICE_PACKAGES can name it.
+CONFIG_PACKAGE_zram-swap=m
+CONFIG_TARGET_DEVICE_PACKAGES_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01="zram-swap"
