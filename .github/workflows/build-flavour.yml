@@ -180,7 +180,7 @@ jobs:
           # discard the whole release.
           sudo apt-get -o Acquire::Retries=5 update || true
           sudo apt-get -o Acquire::Retries=5 install -y \
-            bzip2 g++ gawk gcc git glibc-source libncurses-dev make rsync
+            bzip2 g++ gawk gcc git glibc-source libncurses-dev make rsync lld
 
       - name: Checkout OpenWrt source
         uses: actions/checkout@v7
