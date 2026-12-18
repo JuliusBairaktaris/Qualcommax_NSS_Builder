@@ -59,7 +59,7 @@ in the [forum thread](https://forum.openwrt.org/t/qualcommax-nss-build/148529).
 |---|---|
 | Routing, NAT | PPE through the fw4 flowtable: IPv4/IPv6, NAT, PPPoE, 802.1Q VLAN |
 | Bridge, multicast | PPE through switchdev, with IGMP/MLD snooping; kernel multicast routing enabled |
-| SQM | PPE shaper through tc offload: `hw_ppe.qos` in `sqm-scripts`, `luci-app-sqm` |
+| SQM | `sqm-scripts` with the PPE scripts, `luci-app-sqm`. `ppe-wifi-offload` defaults to `ppe_cake.qos`: CAKE for the flows the PPE offloads, offload left on. `hw_ppe.qos` shapes in the switch through tc offload |
 | QoS classes | `qca-ppe-qos`, `luci-app-qca-ppe-qos`, `dcb`, `tc`, `ethtool-full`, `devlink` |
 | Wi-Fi | `ppe-nss`: `kmod-nss-wifi-drv`, the ath11k data path on the NSS cores, on by default. `ppe-wifi-offload`: ath11k on the host CPUs with AQL |
 | Base | OpenSSH instead of Dropbear, OpenSSL, LuCI over HTTPS, BCP38, `htop`, `iperf3`, `curl` |
@@ -68,7 +68,9 @@ in the [forum thread](https://forum.openwrt.org/t/qualcommax-nss-build/148529).
 
 First-boot defaults (applied once, kept across upgrades): WAN zone input
 set to DROP, BCP38 on `wan`, LuCI redirected to HTTPS, and the router
-serving NTP to the LAN (DHCP option 42).
+serving NTP to the LAN (DHCP option 42). On `ppe-wifi-offload`, the stock
+SQM queue is set to `ppe_cake.qos` on the WAN device, left disabled until
+its rates are set.
 
 Routed multicast (IPTV) needs a daemon such as `igmpproxy`, which is not
 bundled: add it in the image picker, or see

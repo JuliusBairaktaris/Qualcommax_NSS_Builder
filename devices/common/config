@@ -108,8 +108,9 @@ CONFIG_PACKAGE_attendedsysupgrade-common=n
 ## Wired offload is the PPE through the kernel's own interfaces: routed and
 ## NAT flows from the fw4 flowtable (kmod-nft-offload is a target default;
 ## the image enables flow_offloading_hw on first boot), bridging and
-## multicast snooping through switchdev, and SQM through tc qdisc offload
-## (hw_ppe.qos of the tree's sqm-scripts, which builds the fork that carries it).
+## multicast snooping through switchdev, and SQM through the PPE scripts of the
+## tree's sqm-scripts, which builds the fork that carries them: hw_ppe.qos
+## (tc qdisc offload) and ppe_cake.qos (CAKE on the frames the PPE hands over).
 CONFIG_PACKAGE_sqm-scripts=y
 CONFIG_PACKAGE_luci-app-sqm=y
 CONFIG_PACKAGE_qca-ppe-qos=y

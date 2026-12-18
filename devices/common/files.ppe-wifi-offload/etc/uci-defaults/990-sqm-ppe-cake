@@ -1,0 +1,21 @@
+# ppe-wifi-offload: SQM defaults to ppe_cake.qos, full CAKE for the flows the
+# PPE offloads, with offload left on (tohojo/sqm-scripts#196, in the tree's
+# sqm-scripts fork). Only the stock queue is touched, once: this file runs
+# again after every settings-preserving sysupgrade, and a queue the user set
+# up stays theirs. The queue stays disabled; the rates are the user's line.
+[ "$(uci -q get system.@system[0].sqm_ppe_cake_default)" = 1 ] && exit 0
+
+if [ "$(uci -q get sqm.eth1.script)" = piece_of_cake.qos ] &&
+   [ "$(uci -q get sqm.eth1.enabled)" = 0 ]; then
+	uci -q set sqm.eth1.script='ppe_cake.qos'
+	uci -q set sqm.eth1.qdisc='cake'
+	# The WAN port itself, under any VLAN or PPPoE on top: ppe_cake.qos
+	# finds the uplink above it.
+	wan_dev=$(uci -q get network.wan.device)
+	[ -n "$wan_dev" ] && uci -q set sqm.eth1.interface="${wan_dev%%.*}"
+	uci commit sqm
+fi
+
+uci -q set system.@system[0].sqm_ppe_cake_default='1'
+uci commit system
+exit 0
