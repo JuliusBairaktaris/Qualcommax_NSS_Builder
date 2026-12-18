@@ -2,27 +2,37 @@
 
 A build is set by three things:
 
-- the `env:` block and the matrix in
+- the inputs of each flavour's job in
   [`.github/workflows/build.yml`](../.github/workflows/build.yml);
-- the shared config [`devices/common/config`](../devices/common/config)
-  plus one config per board group;
+- the shared config [`devices/common/config`](../devices/common/config),
+  the flavour's `devices/common/config.<variant>` and one config per board
+  group;
 - the overlay files under `devices/`.
 
 ## Build parameters
 
+Each flavour is one job in `build.yml` that calls `build-flavour.yml`:
+
 ```yaml
-env:
-  UPSTREAM_REPO: JuliusBairaktaris/openwrt-ppe-nss   # OpenWrt source tree
-  UPSTREAM_REF: ppe-nss                               # branch, tag or SHA
-  NSS_REPO: JuliusBairaktaris/nss-packages            # nss-firmware feed
-  NSS_REF: ppe-nss
-  VARIANT: ppe-nss                                    # selects files.<variant>
-  RELEASE_PREFIX: ppe-nss                             # tag = <prefix>-<timestamp>-<run id>
-  KEEP: "3"                                           # newest releases kept per prefix
-  FEEDS: |
-    src-git nss https://github.com/JuliusBairaktaris/nss-packages.git;ppe-nss
-    src-git luci https://github.com/JuliusBairaktaris/luci.git;luci-app-ppe-qos
+  ppe-nss:
+    uses: ./.github/workflows/build-flavour.yml
+    with:
+      upstream_repo: JuliusBairaktaris/openwrt-ppe-nss   # OpenWrt source tree
+      upstream_ref: ppe-nss                               # branch, tag or SHA
+      nss_repo: JuliusBairaktaris/nss-packages            # nss-firmware feed; empty for none
+      nss_ref: ppe-nss
+      variant: ppe-nss                                    # selects config.<variant> and files.<variant>
+      release_prefix: ppe-nss                             # tag = <prefix>-<timestamp>-<run id>
+      devices: '["xiaomi_ax3600", "ipq807x", ...]'        # the devices/<group> directories
+      feeds: |
+        src-git nss https://github.com/JuliusBairaktaris/nss-packages.git;ppe-nss
+        src-git luci https://github.com/JuliusBairaktaris/luci.git;luci-app-ppe-qos
 ```
+
+The `ppe-wifi-offload` job builds the branch of that name with no nss feed.
+`KEEP` (newest releases kept per prefix) and `PREFIXES` (every flavour's
+prefix, for the site's release lists) are in the `env:` block of
+`build-flavour.yml`; a new flavour adds its prefix there.
 
 Each `FEEDS` line is added to `feeds.conf`. A line with the name of an
 existing feed replaces it, which is how the luci fork with
@@ -56,7 +66,8 @@ its own board.
 ## The config
 
 `scripts/prepare-build.sh` concatenates `devices/common/config`,
-and `devices/<group>/config`, in that order; the last
+`devices/common/config.<variant>` if present and `devices/<group>/config`,
+in that order; the last
 file wins on a symbol set twice. Then it runs `make defconfig` and checks
 that every symbol set to `y` is still set. Kconfig drops a symbol whose
 dependencies are not met without a word, so a missing one fails the build.
@@ -65,7 +76,7 @@ To change the config, edit it in a real checkout and diff it back:
 
 ```sh
 git clone --branch ppe-nss https://github.com/JuliusBairaktaris/openwrt-ppe-nss openwrt
-cat devices/common/config devices/xiaomi_ax3600/config > openwrt/.config
+cat devices/common/config devices/common/config.ppe-nss devices/xiaomi_ax3600/config > openwrt/.config
 cd openwrt && make menuconfig
 ./scripts/diffconfig.sh > /tmp/delta.config
 ```
@@ -106,8 +117,8 @@ on:
     - cron: "0 1 * * *"
 ```
 
-The daily run builds only when the `ppe-nss` commit of either repository
-differs from the one the latest release records. A push to `devices/`,
+The daily run builds a flavour only when one of its source commits differs
+from the one its latest release records. A push to `devices/`,
 `scripts/prepare-build.sh` or the workflows, and a manual run,
 always build. Remove the
 `schedule:` block for manual builds only.

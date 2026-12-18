@@ -1,9 +1,10 @@
 #
-# Build config shared by every device in this repo — the NSS offload stack and
-# everything else that does not depend on which board is being built.
+# Build config shared by every device and every flavour: the PPE offload and
+# everything else that does not depend on which board is being built. What a
+# single flavour adds is in config.<variant> beside this file.
 #
-# prepare-build.sh concatenates this with devices/<device>/config (that file
-# wins on any symbol set in both) and runs `make defconfig`.
+# prepare-build.sh concatenates this, config.<variant>, devices/<device>/config
+# (the later file wins on a symbol set in several) and runs `make defconfig`.
 #
 
 ## Target Platform
@@ -136,13 +137,6 @@ CONFIG_KERNEL_DCB=y
 CONFIG_KERNEL_IP_MROUTE=y
 CONFIG_KERNEL_IPV6_MROUTE=y
 # CONFIG_PACKAGE_igmpproxy is not set
-
-## NSS Wi-Fi offload: nss-wifi-drv boots the NSS firmware and takes the
-## ath11k data path. On by default; off with:
-## uci set nss-wifi.general.offload=0; uci commit nss-wifi; reboot
-CONFIG_PACKAGE_kmod-nss-wifi-drv=y
-CONFIG_ATH11K_NSS_WIFI=y
-CONFIG_NSS_FIRMWARE_VERSION_12_5=y
 
 ## Crash forensics: persist the kernel console and panic traces across
 ## reboots in the board's ramoops region; the image archives them to

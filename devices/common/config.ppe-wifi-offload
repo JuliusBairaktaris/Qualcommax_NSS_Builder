@@ -1,0 +1,5 @@
+#
+# The ppe-wifi-offload flavour: no NSS. ath11k runs its data path on the host
+# CPUs, with Airtime Queue Limits (AQL) on its transmit queues, which the
+# branch carries. Nothing to add to devices/common/config.
+#

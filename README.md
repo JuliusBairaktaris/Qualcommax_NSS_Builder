@@ -9,17 +9,21 @@
 [![Downloads](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FJuliusBairaktaris%2FQualcommax_NSS_Builder%2Fstats%2Fdownloads.json&style=flat-square)](https://github.com/JuliusBairaktaris/Qualcommax_NSS_Builder/releases)
 
 OpenWrt sysupgrade images with hardware offload for 41 IPQ807x and 24
-IPQ60xx boards of the `qualcommax` target, built by GitHub Actions from the
-`ppe-nss` branch of
-[openwrt-ppe-nss](https://github.com/JuliusBairaktaris/openwrt-ppe-nss).
+IPQ60xx boards of the `qualcommax` target, built by GitHub Actions from
+[openwrt-ppe-nss](https://github.com/JuliusBairaktaris/openwrt-ppe-nss) in
+two flavours.
 
 The wired traffic (routing, NAT, PPPoE, VLAN, bridging, multicast snooping
 and SQM) runs in the PPE, the packet engine in the SoC's switch, through
 OpenWrt's upstream `qca_edma`/`qca_ppe` drivers and the kernel's own
-offload interfaces. The Wi-Fi data path of the SoC radios runs on the NSS
-cores through `nss-wifi-drv`. There is no ECM, no NSS qdisc and no vendor
-NSS host driver. Only the NSS firmware comes from
-[nss-packages](https://github.com/JuliusBairaktaris/nss-packages).
+offload interfaces, in both flavours. They differ in the Wi-Fi data path:
+
+| Flavour | Branch | Wi-Fi |
+|---|---|---|
+| `ppe-nss` | `ppe-nss` | The ath11k data path runs on the NSS cores through `nss-wifi-drv`, with the NSS firmware from [nss-packages](https://github.com/JuliusBairaktaris/nss-packages). There is no ECM, no NSS qdisc and no vendor NSS host driver. |
+| `ppe-wifi-offload` | `ppe-wifi-offload` | No NSS: no NSS firmware and no NSS Wi-Fi offload. ath11k runs on the host CPUs, with Airtime Queue Limits (AQL) keeping its transmit queues short. |
+
+An image updates within its own flavour.
 
 How the offload works, how to check it and what is not covered is in the
 [openwrt-ppe-nss wiki](https://github.com/JuliusBairaktaris/openwrt-ppe-nss/wiki).
@@ -57,7 +61,7 @@ in the [forum thread](https://forum.openwrt.org/t/qualcommax-nss-build/148529).
 | Bridge, multicast | PPE through switchdev, with IGMP/MLD snooping; kernel multicast routing enabled |
 | SQM | PPE shaper through tc offload: `hw_ppe.qos` in `sqm-scripts`, `luci-app-sqm` |
 | QoS classes | `qca-ppe-qos`, `luci-app-qca-ppe-qos`, `dcb`, `tc`, `ethtool-full`, `devlink` |
-| Wi-Fi | `kmod-nss-wifi-drv`: the ath11k data path on the NSS cores, on by default |
+| Wi-Fi | `ppe-nss`: `kmod-nss-wifi-drv`, the ath11k data path on the NSS cores, on by default. `ppe-wifi-offload`: ath11k on the host CPUs with AQL |
 | Base | OpenSSH instead of Dropbear, OpenSSL, LuCI over HTTPS, BCP38, `htop`, `iperf3`, `curl` |
 | Kernel modules | USB storage, TUN and WireGuard built in; ramoops crash logs archived to `/root/pstore` |
 | Toolchain | GCC 15, Binutils 2.46, mold, LTO, PIE/SSP/FORTIFY_SOURCE=3/RELRO |
@@ -72,7 +76,9 @@ bundled: add it in the image picker, or see
 
 ## Build it yourself
 
-Fork this repo and run the Build workflow, or build locally:
+Fork this repo and run the Build workflow, or build locally (`ppe-nss`;
+for `ppe-wifi-offload` clone that branch, leave out the nss feed and use
+`config.ppe-wifi-offload`):
 
 ```sh
 git clone --branch ppe-nss https://github.com/JuliusBairaktaris/openwrt-ppe-nss openwrt
@@ -82,7 +88,8 @@ cp feeds.conf.default feeds.conf
 echo "src-git nss https://github.com/JuliusBairaktaris/nss-packages.git;ppe-nss" >> feeds.conf
 sed -i 's|^src-git luci .*|src-git luci https://github.com/JuliusBairaktaris/luci.git;luci-app-ppe-qos|' feeds.conf
 ./scripts/feeds update -a && ./scripts/feeds install -a
-cat ../builder/devices/common/config ../builder/devices/xiaomi_ax3600/config > .config   # or any devices/<group>
+cat ../builder/devices/common/config ../builder/devices/common/config.ppe-nss \
+    ../builder/devices/xiaomi_ax3600/config > .config   # or any devices/<group>
 make defconfig && make -j"$(nproc)"
 ```
 

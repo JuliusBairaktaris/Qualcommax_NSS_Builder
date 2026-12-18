@@ -18,7 +18,30 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
 };
 
-const state = { releases: [], tag: '', boards: [], entry: null, added: [], removed: new Set(), kmods: {} };
+const state = { flavours: {}, flavour: '', releases: [], tag: '', boards: [], entry: null, added: [], removed: new Set(), kmods: {} };
+
+// What sets the flavours apart, shown under the flavour picker. A flavour the
+// release list names but this table does not shows without a description.
+const FLAVOURS = {
+  'ppe-nss': {
+    name: 'ppe-nss',
+    title: 'With the NSS Wi-Fi offload',
+    points: [
+      'Wired routing, NAT, bridging and SQM offloaded to the PPE.',
+      'Wi-Fi forwarded by the NSS cores, which takes it off the main CPUs.',
+      'Carries the Qualcomm NSS firmware (12.5, and 11.4 for 802.11s mesh).',
+    ],
+  },
+  'ppe-wifi-offload': {
+    name: 'ppe-wifi-offload',
+    title: 'Without NSS, with AQL',
+    points: [
+      'Wired routing, NAT, bridging and SQM offloaded to the PPE, as in ppe-nss.',
+      'No NSS firmware: ath11k forwards Wi-Fi on the main CPUs.',
+      'Airtime Queue Limits (AQL) keep the Wi-Fi transmit queues short, so latency stays low under load.',
+    ],
+  },
+};
 
 async function json(path) {
   const r = await fetch(path, { cache: 'no-cache' });
@@ -261,6 +284,45 @@ async function loadRelease(tag) {
   else renderResults();
 }
 
+// The flavour cards on the landing page: what each flavour is, and a click picks it.
+function renderFlavours() {
+  $('flavour-cards').replaceChildren(...Object.keys(state.flavours).map((n) => {
+    const f = FLAVOURS[n] || { name: n, title: '', points: [] };
+    const empty = !state.flavours[n].releases.length;
+    return el('li', {}, el('button', {
+      type: 'button', className: `flavour${n === state.flavour ? ' on' : ''}`, disabled: empty,
+      'aria-pressed': String(n === state.flavour),
+      onclick: () => { $('flavour').value = n; loadFlavour(n); },
+    }, [
+      el('span', { className: 'flavour-name', textContent: f.name }),
+      el('span', { className: 'flavour-title', textContent: empty ? `${f.title} (no release yet)` : f.title }),
+      el('ul', {}, f.points.map((p) => el('li', { textContent: p }))),
+    ]));
+  }));
+}
+
+function showFlavour() { renderFlavours(); }
+
+async function loadFlavour(name) {
+  state.flavour = name;
+  store.set('flavour', name);
+  showFlavour();
+  const fl = state.flavours[name];
+  state.releases = fl.releases;
+  if (!fl.releases.length) {
+    $('release').replaceChildren();
+    state.boards = [];
+    renderResults();
+    $('status').textContent = `No ${name} release yet.`;
+    return;
+  }
+  $('release').replaceChildren(...fl.releases.map((r) => el('option', {
+    value: r.tag, textContent: `${fmtDate(r.time)}${r.tag === fl.latest ? ' (newest)' : ''}`,
+  })));
+  $('release').value = fl.latest;
+  await loadRelease(fl.latest);
+}
+
 async function main() {
   $('repo-link').href = `https://github.com/${REPO}`;
   $('home').addEventListener('click', () => store.set('device', ''));
@@ -279,16 +341,22 @@ async function main() {
   });
   $('dev-sha').addEventListener('click', () => navigator.clipboard?.writeText($('dev-sha').textContent));
   $('release').addEventListener('change', (ev) => loadRelease(ev.target.value));
+  $('flavour').addEventListener('change', (ev) => loadFlavour(ev.target.value));
 
   try {
     const idx = await json('releases.json');
-    state.releases = idx.releases;
-    if (!idx.releases.length) throw new Error('no releases yet');
-    $('release').replaceChildren(...idx.releases.map((r) => el('option', {
-      value: r.tag, textContent: `${fmtDate(r.time)}${r.tag === idx.latest ? ' (newest)' : ''}`,
+    // A site published before the flavours lists ppe-nss alone.
+    state.flavours = idx.flavours || { 'ppe-nss': { latest: idx.latest, releases: idx.releases } };
+    const names = Object.keys(state.flavours);
+    if (!names.some((n) => state.flavours[n].releases.length)) throw new Error('no releases yet');
+    $('flavour').replaceChildren(...names.map((n) => el('option', {
+      value: n, textContent: FLAVOURS[n]?.name || n,
     })));
-    $('release').value = idx.latest;
-    await loadRelease(idx.latest);
+    const want = new URLSearchParams(location.search).get('flavour') || store.get('flavour');
+    const first = names.find((n) => state.flavours[n].releases.length);
+    const pick = want && state.flavours[want]?.releases.length ? want : first;
+    $('flavour').value = pick;
+    await loadFlavour(pick);
   } catch (err) {
     $('status').textContent = `The release list could not be loaded (${err.message}).`;
   }

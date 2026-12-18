@@ -9,8 +9,8 @@
 #             legacy one first (ppe-nss). Each run indexes them all,
 #             so one flavour's publish keeps the others in releases.json. The
 #             top-level latest/releases stay the first prefix's, which images
-#             built before the flavours existed read; flavours.<prefix> holds
-#             each flavour's own. PREFIX alone is still accepted.
+#             built before the flavours existed read; flavours.<prefix> and
+#             releases-<prefix>.json hold each flavour's own.
 #   GH_TOKEN  push access
 # Optional:
 #   NEW_DIR   directory holding <tag>/<group>/ trees to add (the feed artifacts)
@@ -25,7 +25,6 @@ set -euo pipefail
 # shellcheck source=scripts/lib/log.sh
 source "$(dirname -- "$0")/lib/log.sh"
 
-PREFIXES="${PREFIXES:-${PREFIX:-}}"
 : "${REPO:?}" "${PREFIXES:?}" "${GH_TOKEN:?}"
 SITE_DIR="${SITE_DIR:-$(dirname -- "$0")/../site}"
 work="$(mktemp -d)"
@@ -119,6 +118,10 @@ for p in prefixes:
 legacy = index[prefixes[0]]
 json.dump({"latest": legacy["latest"], "releases": legacy["releases"], "flavours": index},
           open(os.path.join(root, "releases.json"), "w"), indent=1)
+# Each flavour's own list, in the shape of releases.json: an image reads the
+# one its /etc/ppe-release names (INDEX), so it updates within its flavour.
+for p in prefixes:
+    json.dump(index[p], open(os.path.join(root, f"releases-{p}.json"), "w"), indent=1)
 print(", ".join(f"{p}: {len(index[p]['releases'])} releases" for p in prefixes) + " indexed")
 EOF
 

@@ -27,7 +27,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          PREFIX: ppe-nss
+          PREFIXES: ppe-nss ppe-wifi-offload
           PAGES_REPO: ppenss/ppenss.github.io
           PAGES_URL: https://ppenss.github.io
           PAGES_DEPLOY_KEY: ${{ secrets.PAGES_DEPLOY_KEY }}

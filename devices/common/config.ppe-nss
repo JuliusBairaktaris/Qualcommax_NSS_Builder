@@ -1,0 +1,10 @@
+#
+# The ppe-nss flavour: the vendor NSS Wi-Fi offload on top of devices/common/config.
+#
+
+## NSS Wi-Fi offload: nss-wifi-drv boots the NSS firmware and takes the
+## ath11k data path. On by default; off with:
+## uci set nss-wifi.general.offload=0; uci commit nss-wifi; reboot
+CONFIG_PACKAGE_kmod-nss-wifi-drv=y
+CONFIG_ATH11K_NSS_WIFI=y
+CONFIG_NSS_FIRMWARE_VERSION_12_5=y

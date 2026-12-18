@@ -50,8 +50,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends shellcheck
           shellcheck -x scripts/*.sh scripts/lib/*.sh scripts/tests/*.sh
           # The router scripts run in busybox ash; /etc/ppe-release exists only there.
-          shellcheck -s sh -e SC1090,SC1091,SC3043 devices/common/files.ppe-nss/usr/sbin/ppe-update \
-            devices/common/files.ppe-nss/etc/uci-defaults/* devices/common/files/lib/upgrade/*.sh
+          shellcheck -s sh -e SC1090,SC1091,SC3043 devices/common/files/usr/sbin/ppe-update \
+            devices/common/files/etc/uci-defaults/* devices/common/files/lib/upgrade/*.sh
 
   yamllint:
     name: yamllint

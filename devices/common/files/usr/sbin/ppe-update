@@ -38,15 +38,19 @@ fetch() {
 	return 1
 }
 
-# Fetches the release list into $WORK/releases.json, following a move of the site.
+# Fetches the release list of this image's flavour into $WORK/releases.json,
+# following a move of the site. INDEX in /etc/ppe-release names the flavour's
+# list; images built before the flavours had their own read releases.json,
+# which lists ppe-nss.
 index() {
 	[ -n "$TAG" ] && [ -n "$SITE" ] || die "this image was not built by the builder (no /etc/ppe-release)"
+	list=${INDEX:-releases.json}
 	mkdir -p "$WORK"
-	fetch "$SITE/releases.json" "$WORK/releases.json" || die "cannot fetch $SITE/releases.json: $FETCH_ERR"
+	fetch "$SITE/$list" "$WORK/releases.json" || die "cannot fetch $SITE/$list: $FETCH_ERR"
 	moved=$(jsonfilter -i "$WORK/releases.json" -e '@.moved')
 	if [ -n "$moved" ] && [ "$moved" != "$SITE" ]; then
 		SITE=$moved
-		fetch "$SITE/releases.json" "$WORK/releases.json" || die "cannot fetch $SITE/releases.json: $FETCH_ERR"
+		fetch "$SITE/$list" "$WORK/releases.json" || die "cannot fetch $SITE/$list: $FETCH_ERR"
 	fi
 }
 

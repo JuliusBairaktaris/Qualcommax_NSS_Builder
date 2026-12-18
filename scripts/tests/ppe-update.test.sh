@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for the package handling of ppe-update (devices/common/files.ppe-nss/usr/sbin).
+# Tests for the package handling of ppe-update (devices/common/files/usr/sbin).
 # The apk "unable to select" report in fixtures/ is apk 3's own output; the restore
 # runs against a stub apk that refuses what the feeds of a new release would.
 #
@@ -8,7 +8,7 @@
 set -euo pipefail
 
 here="$(cd "$(dirname -- "$0")" && pwd)"
-script="$here/../../devices/common/files.ppe-nss/usr/sbin/ppe-update"
+script="$here/../../devices/common/files/usr/sbin/ppe-update"
 tmp="$(mktemp -d)"
 # The start cases leave updates running that append their exit line to
 # $tmp/log up to five seconds after their check: removing $tmp while one does
@@ -270,5 +270,21 @@ printf '%s\n' kernel=6.18.66~old-r1 kmod-crypto-michael-mic libubus20261028 bash
 given7='mkdir -p "$WORK"; printf "%s\n" kernel libubus20261123 dnsmasq >"$WORK/manifest"'
 check "a kernel change keeps only what was added or removed" "!dnsmasq bash tailscale" \
   "$(PPE_ROOT="$root7" ppe "$given7; extras" | tr '\n' ' ' | sed 's/ $//')"
+
+# Case 11: an image reads the release list its /etc/ppe-release names (INDEX),
+# so it updates within its flavour; an image without INDEX reads releases.json.
+mkdir -p "$tmp/bin11"
+cat >"$tmp/bin11/uclient-fetch" <<STUB
+#!/bin/sh
+while [ \$# -gt 1 ]; do [ "\$1" = -O ] && out=\$2; shift; done
+echo "\$1" >>"$tmp/fetched11"
+printf '{"latest":"r2","releases":[]}' >"\$out"
+STUB
+chmod +x "$tmp/bin11/uclient-fetch"
+# shellcheck disable=SC2016
+PATH="$tmp/bin11:$PATH" PPE_UPDATE_LIB=1 PPE_RELEASE=/dev/null PPE_WORK="$tmp/work11" \
+  sh -c ". '$script'; TAG=r1 SITE=https://site INDEX=releases-flv.json; index; TAG=r1 SITE=https://site INDEX=; index" 2>/dev/null
+check "the release list is the flavour's, or releases.json without INDEX" \
+  "https://site/releases-flv.json https://site/releases.json " "$(tr '\n' ' ' <"$tmp/fetched11" 2>/dev/null)"
 
 exit "$fail"

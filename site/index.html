@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ppe-nss Firmware</title>
-<meta name="description" content="Download or build OpenWrt ppe-nss images for IPQ807x and IPQ60xx routers, with their kernel module feed and automatic updates.">
+<meta name="description" content="Download or build OpenWrt images with the PPE offload for IPQ807x and IPQ60xx routers, with or without NSS, with their kernel module feed and automatic updates.">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,6 +13,10 @@
     <h1><a id="home" href="./">ppe-nss firmware</a></h1>
     <a class="btn sponsor" href="https://github.com/sponsors/JuliusBairaktaris" target="_blank" rel="noopener">♥ Sponsor</a>
     <label class="release">
+      <span>Flavour</span>
+      <select id="flavour" aria-label="Flavour"></select>
+    </label>
+    <label class="release">
       <span>Release</span>
       <select id="release" aria-label="Release"></select>
     </label>
@@ -20,6 +24,11 @@
 </header>
 
 <main class="wrap">
+  <section class="card" id="flavours">
+    <h2>Pick a flavour</h2>
+    <p class="muted">Every router is built in two flavours. Both offload wired traffic (routing, NAT, bridging, VLANs, multicast and SQM) to the PPE switch engine; they differ in how Wi-Fi is forwarded. Images of one flavour update to the newest release of the same flavour.</p>
+    <ul id="flavour-cards" class="flavours"></ul>  </section>
+
   <section class="card" id="find">
     <label for="search" class="h2">Find your router</label>
     <input id="search" type="search" placeholder="Model, for example AX3600 or MX4300" autocomplete="off" spellcheck="false">
@@ -90,7 +99,7 @@
 
   <section class="card" id="updates">
     <h2>Updates</h2>
-    <p>Images from this page update themselves to the newest release, keeping settings and every package you added:</p>
+    <p>Images from this page update themselves to the newest release of their flavour, keeping settings and every package you added:</p>
     <ul class="plain">
       <li>LuCI: <b>System &gt; Firmware update</b>, then <b>Update now</b>, or turn on <b>Update automatically</b>.</li>
       <li>Shell: <code>ppe-update check</code> and <code>ppe-update update</code>.</li>
@@ -101,7 +110,7 @@
 
 <footer class="wrap muted foot">
   <a id="repo-link" href="#">Builder repository</a> ·
-  <a href="https://github.com/sponsors/JuliusBairaktaris">Sponsor this work</a> · Images are OpenWrt snapshots with the ppe-nss offload; no warranty.
+  <a href="https://github.com/sponsors/JuliusBairaktaris">Sponsor this work</a> · Images are OpenWrt snapshots with the PPE offload; no warranty.
 </footer>
 <script src="app.js"></script>
 </body>

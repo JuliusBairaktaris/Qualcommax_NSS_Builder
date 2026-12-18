@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prepare a checked-out OpenWrt tree for the build:
 #   1. append the custom feeds and run feeds update/install
-#   2. assemble .config from the common + device configs, run defconfig
+#   2. assemble .config from the common, flavour and device configs, run defconfig
 #   3. disable bundling of custom feeds into the image
 #   4. layer overlay files: common -> device, each with its variant on top
 #      (most specific wins)
@@ -9,7 +9,7 @@
 # Required env:
 #   OPENWRT_DIR   path to the checked-out OpenWrt source (a git work tree)
 #   BUILDER_REPO  path to this repo
-#   VARIANT       variant id (selects devices/<device>/files.<variant>)
+#   VARIANT       flavour (selects devices/common/config.<variant> and files.<variant>)
 #   DEVICE        device id (selects devices/<device>/)
 #
 # Optional env:
@@ -34,7 +34,10 @@ DEVICE_DIR="$BUILDER_REPO/devices/$DEVICE"
 [[ -f "$COMMON_DIR/config" ]] || log::die "$COMMON_DIR/config not found"
 
 # Least to most specific; the last file wins on a symbol set in several.
-CONFIGS=("$COMMON_DIR/config" "$DEVICE_DIR/config")
+# config.<variant> holds what one flavour adds to the shared config.
+CONFIGS=("$COMMON_DIR/config")
+[[ -f "$COMMON_DIR/config.$VARIANT" ]] && CONFIGS+=("$COMMON_DIR/config.$VARIANT")
+CONFIGS+=("$DEVICE_DIR/config")
 
 cd "$OPENWRT_DIR"
 
@@ -67,7 +70,7 @@ log::info "Updating + installing all feeds"
 ./scripts/feeds update -a
 ./scripts/feeds install -a
 
-# 2. Assemble .config from the common + device configs, then resolve.
+# 2. Assemble .config from the common, flavour and device configs, then resolve.
 log::info "Assembling .config from ${CONFIGS[*]#"$BUILDER_REPO"/}"
 cat "${CONFIGS[@]}" >.config
 make defconfig

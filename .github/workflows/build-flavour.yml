@@ -2,8 +2,9 @@ name: Build flavour
 
 # One image flavour for every ipq807x and ipq60xx device group:
 #   check (upstream moved?) -> draft release -> build each group -> publish -> prune -> feed
-# Called by build.yml (ppe-nss, the vendor NSS Wi-Fi offload); everything that tells the
-# flavours apart is an input, and the devices/<group>/config files.
+# Called by build.yml once per flavour (ppe-nss with the vendor NSS Wi-Fi offload,
+# ppe-wifi-offload with host Wi-Fi and AQL); everything that tells the flavours
+# apart is an input, devices/common/config.<variant> and the files.<variant> overlays.
 on:
   workflow_call:
     inputs:
@@ -38,7 +39,7 @@ env:
   RELEASE_PREFIX: ${{ inputs.release_prefix }}
   # Every flavour's prefix, the legacy one first: each publish indexes them all
   # (scripts/publish-site.sh).
-  PREFIXES: ppe-nss
+  PREFIXES: ppe-nss ppe-wifi-offload
   # Newest releases to retain, per prefix. Each release's kmod feed lives as long as it
   # does, and a router installs kmods only from its own; three daily builds fit the
   # 1 GB Pages limit.
@@ -195,7 +196,8 @@ jobs:
       # group, and no image can read the feeds of the next release: ppe-update
       # then cannot check the kept packages before it flashes. The public half
       # is site/public-key.pem, which the site serves.
-      # /etc/ppe-release tells ppe-update where its newer images are.
+      # /etc/ppe-release tells ppe-update where its newer images are, and
+      # INDEX the release list of its own flavour.
       - name: Point the image at its kmod feed
         working-directory: openwrt
         env:
@@ -219,8 +221,8 @@ jobs:
           [[ -z "$PAGES_DEPLOY_KEY" ]] || site="$PAGES_URL"
           url="${site}/${TAG}/${DEVICE}/packages.adb"
           mkdir -p files/etc/uci-defaults
-          printf "TAG='%s'\nGROUP='%s'\nSITE='%s'\nREPO='%s'\n" \
-            "$TAG" "$DEVICE" "$site" "$GITHUB_REPOSITORY" >files/etc/ppe-release
+          printf "TAG='%s'\nGROUP='%s'\nSITE='%s'\nREPO='%s'\nINDEX='%s'\n" \
+            "$TAG" "$DEVICE" "$site" "$GITHUB_REPOSITORY" "releases-${RELEASE_PREFIX}.json" >files/etc/ppe-release
           printf '%s\n' "sed -i 's|^.*/targets/.*/packages/packages\\.adb\$|${url}|' /etc/apk/repositories.d/distfeeds.list" \
             >files/etc/uci-defaults/997-kmod-feed
 

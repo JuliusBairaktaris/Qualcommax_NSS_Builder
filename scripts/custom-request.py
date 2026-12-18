@@ -77,7 +77,10 @@ def main():
         site = rels["moved"]
         rels = fetch(f"{site}/releases.json")
     tag = f.get("release") or rels["latest"]
-    if tag not in {r["tag"] for r in rels["releases"]}:
+    tags = {r["tag"] for r in rels["releases"]}
+    for fl in rels.get("flavours", {}).values():
+        tags |= {r["tag"] for r in fl["releases"]}
+    if tag not in tags:
         fail(f"Release '{tag}' is not available any more; pick the device again in the image picker.")
 
     boards = fetch(f"{site}/{tag}/boards.json")
