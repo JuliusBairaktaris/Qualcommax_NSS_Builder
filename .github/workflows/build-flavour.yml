@@ -11,11 +11,8 @@ on:
       upstream_ref: {type: string, required: true}
       nss_repo: {type: string, default: ""}      # empty: no NSS feed
       nss_ref: {type: string, default: ""}
-      sqm_repo: {type: string, default: ""}      # set: build sqm-scripts from this repo's
-      sqm_ref: {type: string, default: ""}       # branch tip instead of the tree's own pin
       variant: {type: string, required: true}
       release_prefix: {type: string, required: true}
-      common: {type: string, default: common}    # devices/<common> config and overlays
       devices: {type: string, required: true}    # JSON list of devices/<group> names
       feeds: {type: string, default: ""}
       notes: {type: string, required: true}      # the release body's description
@@ -33,9 +30,6 @@ env:
   UPSTREAM_REF: ${{ inputs.upstream_ref }}
   NSS_REPO: ${{ inputs.nss_repo }}
   NSS_REF: ${{ inputs.nss_ref }}
-  SQM_REPO: ${{ inputs.sqm_repo }}
-  SQM_REF: ${{ inputs.sqm_ref }}
-  COMMON: ${{ inputs.common }}
   # The picker and the feeds move here once the PAGES_DEPLOY_KEY secret holds
   # a deploy key with write access to PAGES_REPO.
   PAGES_REPO: ppenss/ppenss.github.io
@@ -64,7 +58,6 @@ jobs:
     outputs:
       upstream_sha: ${{ steps.check.outputs.upstream_sha }}
       nss_sha: ${{ steps.check.outputs.nss_sha }}
-      sqm_sha: ${{ steps.check.outputs.sqm_sha }}
       need: ${{ steps.check.outputs.need }}
     steps:
       - uses: actions/checkout@v7
@@ -99,7 +92,6 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       UPSTREAM_SHA: ${{ needs.check.outputs.upstream_sha }}
       NSS_SHA: ${{ needs.check.outputs.nss_sha }}
-      SQM_SHA: ${{ needs.check.outputs.sqm_sha }}
       NOTES: ${{ inputs.notes }}
       TITLE: ${{ inputs.title }}
     outputs:
@@ -125,9 +117,6 @@ jobs:
               echo "- **Upstream**: \`${UPSTREAM_REPO}@${UPSTREAM_SHA}\`"
               if [[ -n "${NSS_SHA}" ]]; then
                 echo "- **NSS**: \`${NSS_SHA}\`"
-              fi
-              if [[ -n "${SQM_SHA}" ]]; then
-                echo "- **sqm-scripts**: \`${SQM_REPO}@${SQM_SHA}\`"
               fi
               echo "- **Trigger**: \`${GITHUB_EVENT_NAME}\`"
               echo
@@ -200,23 +189,6 @@ jobs:
           OPENWRT_DIR: ${{ github.workspace }}/openwrt
           BUILDER_REPO: ${{ github.workspace }}/builder
         run: bash builder/scripts/prepare-build.sh
-
-      # The tree pins sqm-scripts to a commit and its hash; this flavour follows the fork's
-      # branch instead, so a force-pushed PR branch does not break the build. The commit is
-      # the one check resolved, and the release notes record it.
-      - name: Pin sqm-scripts to the resolved commit
-        if: inputs.sqm_repo != ''
-        working-directory: openwrt
-        env:
-          SQM_SHA: ${{ needs.check.outputs.sqm_sha }}
-        run: |
-          set -euo pipefail
-          mk=package/network/utils/sqm-scripts/Makefile
-          [[ -f "$mk" ]] || { echo "::error::$mk not in the tree"; exit 1; }
-          sed -i -e "s|^PKG_SOURCE_VERSION:=.*|PKG_SOURCE_VERSION:=${SQM_SHA}|" \
-                 -e "s|^PKG_SOURCE_URL:=.*|PKG_SOURCE_URL:=https://github.com/${SQM_REPO}|" \
-                 -e "s|^PKG_MIRROR_HASH:=.*|PKG_MIRROR_HASH:=skip|" "$mk"
-          grep -E '^PKG_(SOURCE_VERSION|SOURCE_URL|MIRROR_HASH):=' "$mk"
 
       # The image trusts the key that signs its packages (base-files ships
       # public-key.pem). Without the secret, OpenWrt makes a key per build

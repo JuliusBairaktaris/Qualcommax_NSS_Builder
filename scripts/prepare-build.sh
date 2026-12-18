@@ -15,8 +15,6 @@
 # Optional env:
 #   FEEDS         newline-separated `src-git <name> <url>` lines for feeds.conf;
 #                 a name already in feeds.conf replaces that feed (fork stand-in)
-#   CONFIG_FRAGMENT  repo-relative .config fragment appended last
-#   COMMON        devices/<COMMON> holding the shared config and overlays (default: common)
 
 set -euo pipefail
 
@@ -29,8 +27,7 @@ source "$(dirname -- "$0")/lib/log.sh"
 : "${DEVICE:?DEVICE required}"
 
 FEEDS="${FEEDS:-}"
-CONFIG_FRAGMENT="${CONFIG_FRAGMENT:-}"
-COMMON_DIR="$BUILDER_REPO/devices/${COMMON:-common}"
+COMMON_DIR="$BUILDER_REPO/devices/common"
 DEVICE_DIR="$BUILDER_REPO/devices/$DEVICE"
 
 [[ -f "$DEVICE_DIR/config" ]] || log::die "$DEVICE_DIR/config not found"
@@ -38,11 +35,6 @@ DEVICE_DIR="$BUILDER_REPO/devices/$DEVICE"
 
 # Least to most specific; the last file wins on a symbol set in several.
 CONFIGS=("$COMMON_DIR/config" "$DEVICE_DIR/config")
-if [[ -n "$CONFIG_FRAGMENT" ]]; then
-  [[ -f "$BUILDER_REPO/$CONFIG_FRAGMENT" ]] ||
-    log::die "CONFIG_FRAGMENT $CONFIG_FRAGMENT not found in $BUILDER_REPO"
-  CONFIGS+=("$BUILDER_REPO/$CONFIG_FRAGMENT")
-fi
 
 cd "$OPENWRT_DIR"
 
@@ -74,35 +66,6 @@ fi
 log::info "Updating + installing all feeds"
 ./scripts/feeds update -a
 ./scripts/feeds install -a
-
-# 1b. Apply local patches to feed packages
-#     (patches/feeds/<variant>/<feed>/*.patch, paths relative to the feed
-#     root), so a patch rides only the flavour it is for.
-shopt -s nullglob
-for p in "$BUILDER_REPO/patches/feeds/$VARIANT"/*/*.patch; do
-  feed="feeds/$(basename "$(dirname "$p")")"
-  if patch -p1 -d "$feed" --dry-run --forward <"$p" >/dev/null 2>&1; then
-    log::info "Patching $feed with $(basename "$p")"
-    patch -p1 -d "$feed" --forward <"$p"
-  elif patch -p1 -d "$feed" --dry-run --reverse <"$p" >/dev/null 2>&1; then
-    log::info "Skipping $(basename "$p") (already applied)"
-  else
-    log::die "$(basename "$p") does not apply to $feed"
-  fi
-done
-# patches/tree/<variant>/*.patch carry fixes still pending upstream; one that
-# main has merged reverse-applies and is skipped.
-for p in "$BUILDER_REPO/patches/tree/$VARIANT"/*.patch; do
-  if patch -p1 --dry-run --forward <"$p" >/dev/null 2>&1; then
-    log::info "Patching the tree with $(basename "$p")"
-    patch -p1 --forward <"$p"
-  elif patch -p1 --dry-run --reverse <"$p" >/dev/null 2>&1; then
-    log::info "Skipping $(basename "$p") (already applied)"
-  else
-    log::die "$(basename "$p") does not apply to the tree"
-  fi
-done
-shopt -u nullglob
 
 # 2. Assemble .config from the common + device configs, then resolve.
 log::info "Assembling .config from ${CONFIGS[*]#"$BUILDER_REPO"/}"

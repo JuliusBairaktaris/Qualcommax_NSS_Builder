@@ -6,7 +6,7 @@ A build is set by three things:
   [`.github/workflows/build.yml`](../.github/workflows/build.yml);
 - the shared config [`devices/common/config`](../devices/common/config)
   plus one config per board group;
-- the overlay files and patches under `devices/` and `patches/`.
+- the overlay files under `devices/`.
 
 ## Build parameters
 
@@ -16,7 +16,7 @@ env:
   UPSTREAM_REF: ppe-nss                               # branch, tag or SHA
   NSS_REPO: JuliusBairaktaris/nss-packages            # nss-firmware feed
   NSS_REF: ppe-nss
-  VARIANT: ppe-nss                                    # selects files.<variant> and patches/*/<variant>
+  VARIANT: ppe-nss                                    # selects files.<variant>
   RELEASE_PREFIX: ppe-nss                             # tag = <prefix>-<timestamp>-<run id>
   KEEP: "3"                                           # newest releases kept per prefix
   FEEDS: |
@@ -56,7 +56,7 @@ its own board.
 ## The config
 
 `scripts/prepare-build.sh` concatenates `devices/common/config`,
-`devices/<group>/config` and the `CONFIG_FRAGMENT` file if set, in that order; the last
+and `devices/<group>/config`, in that order; the last
 file wins on a symbol set twice. Then it runs `make defconfig` and checks
 that every symbol set to `y` is still set. Kconfig drops a symbol whose
 dependencies are not met without a word, so a missing one fails the build.
@@ -98,15 +98,6 @@ Paths are kept.
 sysupgrade; write them so that they do not overwrite a setting the user
 changed. `etc/rc.local` runs on every boot.
 
-## Patches
-
-- `patches/feeds/<variant>/<feed>/*.patch` apply to a feed after
-  `feeds update`. The `ppe-nss` one points `sqm-scripts` at the fork that
-  carries `hw_ppe.qos`.
-- `patches/tree/<variant>/*.patch` apply to the OpenWrt tree. They carry
-  fixes not yet in the branch being built. A patch that is already applied
-  is skipped; one that does not apply fails the build.
-
 ## Schedule and triggers
 
 ```yaml
@@ -117,7 +108,7 @@ on:
 
 The daily run builds only when the `ppe-nss` commit of either repository
 differs from the one the latest release records. A push to `devices/`,
-`patches/`, `scripts/prepare-build.sh` or the workflows, and a manual run,
+`scripts/prepare-build.sh` or the workflows, and a manual run,
 always build. Remove the
 `schedule:` block for manual builds only.
 
