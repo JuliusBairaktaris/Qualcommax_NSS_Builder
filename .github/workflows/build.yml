@@ -34,9 +34,9 @@ jobs:
       variant: ppe-nss
       release_prefix: ppe-nss
       title: OpenWrt ppe-nss
-      # The ath11k memory profile is compile-time and image-wide, so boards share a build
-      # only when they share a profile.
-      devices: '["xiaomi_ax3600", "ipq807x-1g", "ipq807x-512m", "ipq807x-256m", "ipq807x-6m-kernel", "ipq60xx-1g", "ipq60xx-512m", "ipq60xx-6m-kernel"]'
+      # Boards share a build unless a kernel option has to differ: the 6 MiB kernel
+      # partitions take the REGULAR stack protector and no Rust (devices/*-6m-kernel).
+      devices: '["xiaomi_ax3600", "ipq807x", "ipq807x-6m-kernel", "ipq60xx", "ipq60xx-6m-kernel"]'
       # nss-firmware, and the luci fork carrying luci-app-qca-ppe-qos (openwrt/luci PR 8965),
       # which prepare-build.sh swaps in for the default luci feed.
       feeds: |

@@ -25,7 +25,7 @@ CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01=y
 CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_link_nn6000-v1=y
 CONFIG_TARGET_DEVICE_qualcommax_ipq60xx_DEVICE_link_nn6000-v2=y
 
-# Compressed swap in RAM for the 512 MB RE-SS-01, as in ipq60xx-512m; built
+# Compressed swap in RAM for the 512 MB RE-SS-01, as in ipq60xx; built
 # as a package so the board's DEVICE_PACKAGES can name it.
 CONFIG_PACKAGE_zram-swap=m
 CONFIG_TARGET_DEVICE_PACKAGES_qualcommax_ipq60xx_DEVICE_jdcloud_re-ss-01="zram-swap"

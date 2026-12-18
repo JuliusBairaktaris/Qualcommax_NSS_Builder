@@ -19,7 +19,7 @@
 # second driver for a PHY that kmod-phy-ax88796b already drives. KERNEL_RUST
 # has a prompt only when RUST_TOOLCHAINOPTS is set.
 #
-# The MX4300 has an 8 MiB kernel partition and stays in ipq807x-1g.
+# The MX4300 has an 8 MiB kernel partition and stays in ipq807x.
 #
 
 CONFIG_TARGET_qualcommax_ipq807x=y
@@ -40,7 +40,7 @@ CONFIG_TARGET_DEVICE_qualcommax_ipq807x_DEVICE_netgear_sxr80=y
 CONFIG_TARGET_DEVICE_qualcommax_ipq807x_DEVICE_netgear_sxs80=y
 CONFIG_TARGET_DEVICE_qualcommax_ipq807x_DEVICE_zyxel_nbg7815=y
 
-# Compressed swap in RAM for the 512 MB MX4200 v1, as in ipq807x-512m; built
+# Compressed swap in RAM for the 512 MB MX4200 v1, as in ipq807x; built
 # as a package so the board's DEVICE_PACKAGES can name it.
 CONFIG_PACKAGE_zram-swap=m
 CONFIG_TARGET_DEVICE_PACKAGES_qualcommax_ipq807x_DEVICE_linksys_mx4200v1="zram-swap"

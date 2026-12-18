@@ -157,9 +157,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # One entry per devices/<name>/ directory. The memory-profile groups exist
-        # because the ath11k memory profile is compile-time and image-wide, so
-        # boards can only share a build when they share a profile.
+        # One entry per devices/<name>/ directory. Boards share a build unless
+        # a kernel option has to differ (the 6 MiB kernel partitions) or an
+        # overlay file is for one board only (the AX3600).
         device: ${{ fromJSON(inputs.devices) }}
     env:
       GH_TOKEN: ${{ github.token }}

@@ -31,18 +31,18 @@ bundled whole: only the packages selected in the config are built.
 
 ## Groups
 
-The `build` job builds every group:
+The `build` job builds every group in the `devices` input:
+`xiaomi_ax3600`, `ipq807x`, `ipq807x-6m-kernel`, `ipq60xx` and
+`ipq60xx-6m-kernel`.
 
-```yaml
-    strategy:
-      matrix:
-        device: [xiaomi_ax3600, ipq807x-1g, ipq807x-512m, ipq807x-256m, ipq807x-6m-kernel, ipq60xx-1g, ipq60xx-512m, ipq60xx-6m-kernel]
-```
-
-A group is one `devices/<group>/` directory. Boards share a group when they
-share a subtarget and a RAM size, because the ath11k memory profile is
-fixed at build time for the whole image. The subtarget is set in each
-group's config, so IPQ807x and IPQ60xx groups build side by side.
+A group is one `devices/<group>/` directory. Boards of one subtarget share
+a group whatever their RAM: neither branch has a compile-time memory
+profile, and the boards with 512 MB or less get `zram-swap` through
+`CONFIG_TARGET_DEVICE_PACKAGES_<...>="zram-swap"`. The `*-6m-kernel` groups
+hold the boards whose kernel partition is under 6.5 MB, built with the
+REGULAR stack protector and without Rust in the kernel, which their FIT
+kernel needs to fit. The subtarget is set in each group's config, so IPQ807x
+and IPQ60xx groups build side by side.
 
 To add a board, add one line to the config of its group:
 
