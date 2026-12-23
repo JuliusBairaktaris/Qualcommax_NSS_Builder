@@ -13,6 +13,7 @@
   --chip-off: #f8d7da;
   --chip-off-fg: #721c24;
   --code: #f1f1f1;
+  --picked: #eef8fd;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -30,6 +31,7 @@
     --chip-off: #601b21;
     --chip-off-fg: #f4c7cb;
     --code: #313135;
+    --picked: #12323f;
     color-scheme: dark;
   }
 }
@@ -47,6 +49,7 @@
   --chip-off: #601b21;
   --chip-off-fg: #f4c7cb;
   --code: #313135;
+  --picked: #12323f;
   color-scheme: dark;
 }
 
@@ -168,9 +171,9 @@ details input { margin: 8px 0; }
 
 /* Flavour cards on the landing page. */
 .flavours { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
-.flavour { display: flex; flex-direction: column; gap: 4px; width: 100%; height: 100%; text-align: left; padding: 12px 14px; border: 2px solid #ddd; border-radius: 6px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
-.flavour:hover:not(:disabled) { border-color: #999; }
-#flavour-cards .flavour.on { border-color: var(--accent); background: #eef8fd; }
+.flavour { display: flex; flex-direction: column; gap: 4px; width: 100%; height: 100%; text-align: left; padding: 12px 14px; border: 2px solid var(--line); border-radius: 6px; background: var(--field); color: inherit; font: inherit; cursor: pointer; }
+.flavour:hover:not(:disabled) { border-color: var(--muted); }
+#flavour-cards .flavour.on { border-color: var(--accent); background: var(--picked); }
 .flavour:disabled { cursor: default; opacity: 0.6; }
 .flavour-name { font-weight: 600; font-family: monospace; }
 .flavour-title { font-weight: 600; }
