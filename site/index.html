@@ -27,7 +27,9 @@
   <section class="card" id="flavours">
     <h2>Pick a flavour</h2>
     <p class="muted">Every router is built in two flavours. Both offload wired traffic (routing, NAT, bridging, VLANs, multicast and SQM) to the PPE switch engine; they differ in how Wi-Fi is forwarded. Images of one flavour update to the newest release of the same flavour.</p>
-    <ul id="flavour-cards" class="flavours"></ul>  </section>
+    <ul id="flavour-cards" class="flavours"></ul>
+    <p><a href="#features">What both add to stock OpenWrt</a></p>
+  </section>
 
   <section class="card" id="find">
     <label for="search" class="h2">Find your router</label>
@@ -95,6 +97,72 @@
     <p class="muted">Feed: <a id="feed-url" class="mono" href="#"></a></p>
     <input id="kmod-filter" type="search" placeholder="Search modules" autocomplete="off" spellcheck="false">
     <ul id="kmods" class="kmods"></ul>
+  </section>
+
+  <section class="card" id="features">
+    <h2>What it adds to OpenWrt</h2>
+    <p class="muted">Stock OpenWrt already routes, translates and bridges wired traffic in the PPE. This table lists only what it does not have. “NSS” means that the NSS cores do the work.</p>
+    <div class="table-scroll">
+    <table class="features">
+      <thead><tr><th scope="col">Feature</th><th scope="col">ppe-wifi-offload</th><th scope="col">ppe-nss</th></tr></thead>
+      <tbody>
+      <tr class="group"><th colspan="3" scope="colgroup">Wired network and SQM</th></tr>
+      <tr><td>SQM in the switch hardware (<code>hw_ppe.qos</code>): the shaper costs no CPU time and the offload stays on</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>CAKE with L4S marking while the PPE keeps routing the flows (<code>ppe_cake.qos</code>)</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>Every other SQM script shapes offloaded flows as well, instead of being bypassed by them</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>CAKE for several cores: the queues share the rate by their load, and each packet costs less CPU time</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>LuCI page for the hardware queues (Network &gt; PPE QoS)</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>Hardware flow offload and DCB on by default</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>Wi-Fi interfaces join the flow offload without a firewall reload</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>Offloaded flows keep to the MTU of their route, for example on PPPoE</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>PPPoE sends from several cores at once, without a common lock</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>The PPPoE session is closed properly before a firmware upgrade</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>464XLAT connections forwarded in hardware</td><td class="no">–</td><td>NSS</td></tr>
+      <tr><td>Connections over a USB or built-in cellular modem forwarded in hardware</td><td class="no">–</td><td>NSS</td></tr>
+      <tr><td>lan3 to lan8 of the ASUS RT-AX89X offloaded</td><td class="no">–</td><td class="yes">✓</td></tr>
+      <tr><td>Fix: a LAN port no longer loses one direction after some boots (boards with a QCA8075 PHY)</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>Fix: IGMP snooping and the other bridge options are kept when an old network config is migrated</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr class="group"><th colspan="3" scope="colgroup">Wi-Fi networks and stations</th></tr>
+      <tr><td>Stations on VLANs: dynamic VLANs from RADIUS, or a passphrase per VLAN</td><td class="yes">✓</td><td>NSS</td></tr>
+      <tr><td>Multicast and broadcast of each Wi-Fi VLAN encrypted in hardware</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>WDS (4-address) links with the full offload, for both ends and the hosts behind them</td><td class="yes">✓</td><td>NSS</td></tr>
+      <tr><td>Client isolation also between stations on the same VLAN</td><td class="yes">✓</td><td>NSS</td></tr>
+      <tr><td>802.11s mesh forwarded in hardware</td><td class="no">–</td><td>NSS</td></tr>
+      <tr><td>Zero-wait DFS: a radar channel is checked in the background while the network stays up (European radio rules)</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>All networks of a radio change the channel with one command, after about 0.1 s they are back</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>ACKs, retries and aggregation set per station and traffic class (<code>iw dev &hellip; set tidconf</code>)</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>A hot radio slows down bulk traffic first, voice and video keep going</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>Free airtime in the beacon, kept current by the firmware, once an ESP element is configured</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>One antenna chain while no client is connected, for a cooler chip (off by default)</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr class="group"><th colspan="3" scope="colgroup">Wi-Fi speed and latency</th></tr>
+      <tr><td>Wi-Fi traffic forwarded by the NSS cores instead of the main CPUs</td><td class="no">–</td><td class="yes">✓</td></tr>
+      <tr><td>Connections of radios on PCIe (QCN9074, QCA9887, QCA9984) forwarded in hardware</td><td class="no">–</td><td>NSS</td></tr>
+      <tr><td>Airtime queue limits (AQL) and airtime fairness: latency stays low under load</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>TCP segmentation (TSO) and scatter-gather in the Wi-Fi hardware</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>Received TCP segments merged before they are routed or bridged</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>Receive and transmit path with recycled buffers, batched completions and prefetching</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>Wi-Fi interrupts spread over all cores, for the built-in and the PCIe radios</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>A received flow can be put on a chosen core in hardware (<code>tc flower</code>)</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>Wi-Fi firmware WLAN.HK.2.12 on IPQ807x: fewer stalls under load</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr class="group"><th colspan="3" scope="colgroup">Statistics and monitoring</th></tr>
+      <tr><td>Per station: retries, dropped frames with the reason, channel access delay and time in the hardware queue</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>Traffic forwarded by the NSS cores counts in conntrack (nlbwmon) and in the station statistics</td><td class="no">–</td><td>NSS</td></tr>
+      <tr><td>OFDMA, MU-MIMO, packet error rate and TX power tables in debugfs</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>A monitor interface gets only the frames it asked for, with their real rate</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>Injected frames are sent with the rate, retries and antennas they ask for</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td><code>ppe-help</code>: one report on the offload, SQM, Wi-Fi and WAN for a bug report, without keys and passwords</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr class="group"><th colspan="3" scope="colgroup">Stability</th></tr>
+      <tr><td>Wi-Fi comes back when the firmware crashes a second time during the recovery</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>The configured TX power survives a firmware restart</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>Crash logs are kept over a reboot, and a locked-up CPU restarts the router</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr class="group"><th colspan="3" scope="colgroup">System</th></tr>
+      <tr><td>Linux 7.3 by default</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>SHA-256 and SHA-512 in mbedTLS with the CPU's own instructions</td><td class="yes">✓</td><td class="no">–</td></tr>
+      <tr><td>Updates from LuCI, the shell or automatically (<code>ppe-update</code>), with settings and added packages kept</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      <tr><td>Every kernel module of a release in its own feed</td><td class="yes">✓</td><td class="yes">✓</td></tr>
+      </tbody>
+    </table>
+    </div>
   </section>
 
   <section class="card" id="updates">
