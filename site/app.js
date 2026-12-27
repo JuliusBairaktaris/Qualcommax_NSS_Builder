@@ -6,6 +6,7 @@ const REPO = (() => {
   return host.endsWith('.github.io') && seg ? `${host.split('.')[0]}/${seg}` : 'JuliusBairaktaris/Qualcommax_NSS_Builder';
 })();
 const MAX_URL = 7500;
+const FEEDS = 'https://downloads.openwrt.org/snapshots';
 
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, kids = []) => {
@@ -18,7 +19,7 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } },
 };
 
-const state = { flavours: {}, flavour: '', releases: [], tag: '', boards: [], entry: null, added: [], removed: new Set(), kmods: {} };
+const state = { flavours: {}, flavour: '', releases: [], tag: '', boards: [], entry: null, added: [], removed: new Set(), unknown: new Set(), kmods: {}, names: {}, provided: {} };
 
 // What sets the flavours apart, shown under the flavour picker. A flavour the
 // release list names but this table does not shows without a description.
@@ -92,6 +93,7 @@ async function select(id) {
   state.entry = e;
   state.added = [];
   state.removed = new Set();
+  state.unknown = new Set();
   store.set('device', id);
   history.replaceState(null, '', `#${encodeURIComponent(id)}`);
   $('search').value = '';
@@ -135,7 +137,7 @@ function renderAdded(fresh = []) {
   list.replaceChildren();
   for (const p of state.added) {
     list.append(el('li', {}, el('button', {
-      type: 'button', textContent: `${p} ✕`, title: 'Remove', className: fresh.includes(p) ? 'new' : '',
+      type: 'button', textContent: `${p} ✕`, title: 'Remove', className: state.unknown.has(p) ? 'unknown' : fresh.includes(p) ? 'new' : '',
       onclick: () => { state.added = state.added.filter((x) => x !== p); renderAdded(); note(`Removed ${p}.`); },
     })));
   }
@@ -165,6 +167,93 @@ function addPackages(text) {
   if (dup.length) msg.push(`${dup.join(', ')} ${dup.length > 1 ? 'were' : 'was'} already added.`);
   if (bad.length) msg.push(`Not a package name: ${bad.join(', ')}.`);
   note(msg.join(' '), !added.length && !kept.length);
+  checkNames(added);
+}
+
+// The snapshot feeds custom.yml adds to the release's own packages.
+async function feeds(base) {
+  const prof = await json(`${base}/profiles.json`);
+  return [...['base', 'packages', 'luci', 'routing', 'telephony', 'video'].map((f) => `packages/${prof.arch_packages}/${f}`),
+    `targets/${prof.target}/packages`].map((d) => `${FEEDS}/${d}`);
+}
+
+// Every package a custom build can install. Null when a feed cannot be read.
+function loadNames(base) {
+  state.names[base] ??= (async () => {
+    try {
+      const urls = (await feeds(base)).map((d) => `${d}/index.json`);
+      const idx = await Promise.all([`${base}/index.json`, ...urls].map((u) => json(u)));
+      return new Set([...idx.flatMap((i) => Object.keys(i.packages)), ...state.boards.flatMap((b) => b.packages)]);
+    } catch {
+      return null;
+    }
+  })();
+  return state.names[base];
+}
+
+// The names packages provide besides their own (nginx-ssl provides nginx).
+// Only Packages.manifest has them. It is ten times the size of index.json, so
+// it is read once a name is in no index.
+function loadProvided(base) {
+  state.provided[base] ??= (async () => {
+    try {
+      const texts = await Promise.all((await feeds(base)).map(async (d) => {
+        const r = await fetch(`${d}/Packages.manifest`);
+        if (!r.ok) throw new Error(r.status);
+        return r.text();
+      }));
+      return new Set(texts.flatMap((t) => [...t.matchAll(/^Provides: (.*)$/gm)])
+        .flatMap((m) => m[1].split(', ').map((p) => p.replace(/[=<>~].*/, ''))));
+    } catch {
+      return null;
+    }
+  })();
+  return state.provided[base];
+}
+
+// The feeds list libraries without the ABI version in their name; a request
+// may name any version (custom-request.py).
+function known(names, p) {
+  if (names.has(p)) return true;
+  for (let i = 4; p.startsWith('lib') && i < p.length; i++) {
+    if (names.has(p.slice(0, i)) && /^-?\d[\w.]*$/.test(p.slice(i))) return true;
+  }
+  return false;
+}
+
+// The listed name at most two edits away from p, or ''.
+function nearest(names, p) {
+  let best = '', min = 3;
+  for (const n of names) {
+    if (Math.abs(n.length - p.length) >= min) continue;
+    let row = Array.from({ length: n.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= p.length; i++) {
+      const next = [i];
+      for (let j = 1; j <= n.length; j++) {
+        next[j] = Math.min(row[j] + 1, next[j - 1] + 1, row[j - 1] + (p[i - 1] === n[j - 1] ? 0 : 1));
+      }
+      row = next;
+    }
+    if (row[n.length] < min) { min = row[n.length]; best = n; }
+  }
+  return best;
+}
+
+async function checkNames(added) {
+  const entry = state.entry, base = `${state.tag}/${entry.group}`;
+  const names = await loadNames(base);
+  let bad = names ? added.filter((p) => !known(names, p)) : [];
+  if (!bad.length) return;
+  const provided = await loadProvided(base);
+  if (!provided || entry !== state.entry) return;
+  bad = bad.filter((p) => !provided.has(p) && state.added.includes(p));
+  if (!bad.length) return;
+  bad.forEach((p) => state.unknown.add(p));
+  renderAdded();
+  note(`No feed lists ${bad.map((p) => {
+    const n = nearest(names, p);
+    return n ? `${p} (did you mean ${n}?)` : p;
+  }).join(', ')}. A request with a package that does not exist is not built.`, true);
 }
 
 async function loadFeed(group) {
@@ -227,10 +316,14 @@ function step(id, cls, ...kids) {
   $(id).replaceChildren(...kids);
 }
 
-// What custom.yml answered on a request it did not build.
+// What custom.yml answered on a request it did not build. The packages no feed
+// has are marked in the list of added ones.
 async function refusal(number) {
   const answer = (await api(`issues/${number}/comments`)).findLast((c) => c.user.login === 'github-actions[bot]');
   if (!answer) return ['The request was not built.'];
+  const missing = answer.body.match(/No feed has ((?:`[^`]+`(?:, )?)+)/)?.[1] ?? '';
+  for (const [, p] of missing.matchAll(/`([^`]+)`/g)) state.unknown.add(p);
+  renderAdded();
   const parts = answer.body.split('\n')[0].split(/`([^`]+)`/);
   return parts.map((p, i) => (i % 2 ? el('code', { textContent: p }) : p));
 }
@@ -283,9 +376,12 @@ function updateRequest() {
   const changes = state.added.length + state.removed.size + ($('script').value.trim() ? 1 : 0);
   const long = issueUrl().length > MAX_URL;
   $('request').disabled = !changes || long;
+  const bad = state.added.filter((p) => state.unknown.has(p));
+  $('request-note').classList.toggle('bad', !long && bad.length > 0);
   $('request-note').textContent = long ? 'The request is too long for a link; shorten the script.'
-    : changes ? `+${state.added.length} −${state.removed.size} packages${$('script').value.trim() ? ', first-boot script' : ''}`
-      : 'No changes: download the image above.';
+    : bad.length ? `Take out or correct ${bad.join(', ')}, or the request is likely refused.`
+      : changes ? `+${state.added.length} −${state.removed.size} packages${$('script').value.trim() ? ', first-boot script' : ''}`
+        : 'No changes: download the image above.';
 }
 
 async function loadRelease(tag) {

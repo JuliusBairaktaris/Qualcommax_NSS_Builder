@@ -45,7 +45,8 @@ prerelease, answers on the issue and closes it. A daily run deletes custom
 prereleases older than seven days. A request that cannot be built, because no
 feed has a package or two exclude each other, is answered with the reason and
 closed as not planned; its run succeeds, so a failed run is a fault of the
-builder or of a feed.
+builder or of a feed. The picker checks added names against the same feeds
+(`index.json` of the release and of the OpenWrt snapshots).
 
 Each image carries `/etc/ppe-release` (tag, group, site, repository and
 `INDEX`, the release list of its flavour). `ppe-update` reads that list
