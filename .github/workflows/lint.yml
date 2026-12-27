@@ -27,14 +27,11 @@ jobs:
       - name: Run actionlint
         run: |
           set -euo pipefail
-          # Pinned to the commit v1.7.7 points at, not main: this script is
-          # piped into bash, so a mutable ref makes anyone who can land on
-          # actionlint's main a committer to our CI.
-          curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/03d0035246f3e81f36aed592ffb4bebf33a03106/scripts/download-actionlint.bash \
-            -o download-actionlint.bash
-          echo "221d1d16c03e4e4fcd867de34104e8d479bdce20ccdfa553b9a5c0dc29bf6af2  download-actionlint.bash" \
-            | sha256sum -c -
-          bash download-actionlint.bash 1.7.7
+          # The checksum pins the binary: a changed release cannot run here.
+          curl -fsSL --retry 5 --retry-all-errors -o actionlint.tar.gz \
+            https://github.com/rhysd/actionlint/releases/download/v1.7.7/actionlint_1.7.7_linux_amd64.tar.gz
+          echo "023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757  actionlint.tar.gz" | sha256sum -c -
+          tar -xzf actionlint.tar.gz actionlint
           ./actionlint -color
 
   shellcheck:
@@ -46,8 +43,8 @@ jobs:
       - name: Run shellcheck
         run: |
           set -euo pipefail
-          sudo apt-get update || true
-          sudo apt-get install -y --no-install-recommends shellcheck
+          sudo apt-get -o Acquire::Retries=5 update || true
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends shellcheck
           shellcheck -x scripts/*.sh scripts/lib/*.sh scripts/tests/*.sh
           # The router scripts run in busybox ash; /etc/ppe-release exists only there.
           shellcheck -s sh -e SC1090,SC1091,SC3043 devices/common/files/usr/sbin/ppe-update \
@@ -62,8 +59,8 @@ jobs:
       - name: Run yamllint
         run: |
           set -euo pipefail
-          sudo apt-get update || true
-          sudo apt-get install -y --no-install-recommends yamllint
+          sudo apt-get -o Acquire::Retries=5 update || true
+          sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends yamllint
           yamllint -d "{extends: default, rules: {line-length: disable, document-start: disable, truthy: {check-keys: false}}}" \
             .github/workflows/
 
@@ -74,7 +71,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install jq
-        run: sudo apt-get update || true; sudo apt-get install -y --no-install-recommends jq
+        run: sudo apt-get -o Acquire::Retries=5 update || true; sudo apt-get -o Acquire::Retries=5 install -y --no-install-recommends jq
       - name: Run tests
         run: bash scripts/tests/prune-releases.test.sh
 
