@@ -1,0 +1,5 @@
+(121/303) Installing kmod-ath10k-ct (7.3.10.2026.12.11~ef1f51b0-r1)
+(122/303) Installing kmod-ath10k-smallbuffers (7.3.10.7.2-r24)
+ERROR: kmod-ath10k-smallbuffers-7.3.10.7.2-r24: trying to overwrite lib/modules/7.3.10/ath10k_core.ko owned by kmod-ath10k-ct-7.3.10.2026.12.11~ef1f51b0-r1.
+ERROR: kmod-ath10k-smallbuffers-7.3.10.7.2-r24: trying to overwrite lib/modules/7.3.10/ath10k_pci.ko owned by kmod-ath10k-ct-7.3.10.2026.12.11~ef1f51b0-r1.
+(123/303) Installing kmod-nft-bridge (7.3.10-r1)

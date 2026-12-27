@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Tests for scripts/custom-conflicts.py against apk 3's own "unable to select
-# packages" reports, taken from failed custom builds.
+# Tests for scripts/custom-conflicts.py against apk 3's own reports, taken from
+# failed custom builds.
 #
 # Run with: bash scripts/tests/custom-conflicts.test.sh
 
@@ -40,6 +40,24 @@ check "another wpad replaces the image's" "wpad-openssl" "$got"
 printf 'ERROR: unable to select packages:\n  luci-app-steer (no such package):\n    required by: world[luci-app-steer@snapshot]\n' >"${TMPDIR:-/tmp}/cc.$$"
 check "a missing package is left to fail" "" "$(python3 "$script" "${TMPDIR:-/tmp}/cc.$$" "$list")"
 check "a log without a report is left to fail" "" "$(python3 "$script" /dev/null "$list")"
+
+# Case 5: the reason names the added packages no feed has, and no others.
+check "a missing package is the request's" "No feed has \`luci-app-steer\`." \
+  "$(python3 "$script" --reason "${TMPDIR:-/tmp}/cc.$$" "$list luci-app-steer@snapshot")"
+check "a package only the image misses is not the request's" "" \
+  "$(python3 "$script" --reason "$here/fixtures/apk-unable-to-select.txt" "$list")"
 rm -f "${TMPDIR:-/tmp}/cc.$$"
+
+# Case 6: two packages with the same file, and two added variants.
+check "packages with the same file exclude each other" \
+  "\`kmod-ath10k-ct\` and \`kmod-ath10k-smallbuffers\` exclude each other, leave one of them out." \
+  "$(python3 "$script" --reason "$here/fixtures/apk-overwrite.txt" "$list kmod-ath10k-smallbuffers@snapshot")"
+check "two added variants exclude each other" \
+  "\`ip-full\` and \`ip-tiny\` exclude each other, leave one of them out." \
+  "$(python3 "$script" --reason "$here/fixtures/apk-variant-requested.txt" "tc-tiny ip-full@snapshot ip-tiny@snapshot")"
+
+# Case 7: a feed that cannot be read is not the request's fault.
+check "an unreachable feed gives no reason" "" \
+  "$(python3 "$script" --reason "$here/fixtures/apk-feeds-unreachable.txt" "$list adblock@snapshot")"
 
 exit "$fail"

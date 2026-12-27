@@ -4,8 +4,8 @@
 Reads the issue from $GITHUB_EVENT_PATH and the release indexes from
 $SITE_URL, writes tag, group, profile, packages, remove and title to $GITHUB_OUTPUT
 and the requested uci-defaults script to $UCI_DEFAULTS_OUT. Every field is
-untrusted: anything that does not validate stops the build with a reason,
-which is printed for the issue comment.
+untrusted: for anything that does not validate, error in $GITHUB_OUTPUT holds
+the reason for the issue comment, and custom.yml builds nothing.
 """
 import json
 import os
@@ -25,7 +25,7 @@ def fail(msg):
     print(msg)
     with open(os.environ["GITHUB_OUTPUT"], "a") as f:
         f.write(f"error={msg}\n")
-    sys.exit(1)
+    sys.exit(0)
 
 
 def sections(body):

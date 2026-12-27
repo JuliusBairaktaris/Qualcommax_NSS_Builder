@@ -3,6 +3,9 @@ name: Custom image
 # Builds the package set an image picker request asks for, from the
 # ImageBuilder of the release it names, and posts the image on the issue.
 #   issue "[build] ..." -> parse + validate -> make image -> prerelease custom-<issue> -> comment, close
+# A request that cannot be built (a package no feed has, two that exclude each
+# other) is answered with the reason and closed, and the run succeeds. A failed
+# run is a fault of the builder or of a feed.
 # Custom prereleases are deleted after KEEP_DAYS.
 on:
   issues:
@@ -44,6 +47,7 @@ jobs:
           python3 scripts/custom-request.py
 
       - name: Fetch the ImageBuilder
+        if: steps.req.outputs.error == ''
         env:
           TAG: ${{ steps.req.outputs.tag }}
           GROUP: ${{ steps.req.outputs.group }}
@@ -85,6 +89,7 @@ jobs:
 
       - name: Build the image
         id: image
+        if: steps.req.outputs.error == ''
         working-directory: ib
         env:
           PROFILE: ${{ steps.req.outputs.profile }}
@@ -96,22 +101,30 @@ jobs:
               EXTRA_IMAGE_NAME="custom${ISSUE}" BIN_DIR="$GITHUB_WORKSPACE/out" 2>&1 |
               tee "$RUNNER_TEMP/build.log"
           }
-          if ! build "$PACKAGES"; then
+          replaced=""
+          until build "$PACKAGES"; do
             # A request for ip-full, tc-full or another wpad, or for a package
             # that depends on one, cannot be installed beside the image's own
             # variant. The image's goes, and stays out of later updates the
             # way a removed package does.
             mapfile -t swap < <(python3 ../scripts/custom-conflicts.py "$RUNNER_TEMP/build.log" "$PACKAGES")
-            [[ ${#swap[@]} -eq 2 ]] || exit 1
+            if [[ ${#swap[@]} -ne 2 ]]; then
+              reason=$(python3 ../scripts/custom-conflicts.py --reason "$RUNNER_TEMP/build.log" "$PACKAGES")
+              [[ -n "$reason" ]] || exit 1
+              echo "error=$reason" >>"$GITHUB_OUTPUT"
+              exit 0
+            fi
             for p in ${swap[1]}; do
               echo "echo '!$p' >>/etc/apk/world" >>files/etc/uci-defaults/98-custom-world
             done
-            echo "replaced=${swap[1]}" >>"$GITHUB_OUTPUT"
-            build "${swap[0]}"
-          fi
+            PACKAGES=${swap[0]}
+            replaced+="${replaced:+ }${swap[1]}"
+          done
+          echo "replaced=$replaced" >>"$GITHUB_OUTPUT"
           ls -l "$GITHUB_WORKSPACE/out"
 
       - name: Publish and answer
+        if: steps.req.outputs.error == '' && steps.image.outputs.error == ''
         env:
           TAG: ${{ steps.req.outputs.tag }}
           TITLE: ${{ steps.req.outputs.title }}
@@ -146,20 +159,23 @@ jobs:
           gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file comment.md
           gh issue close "$ISSUE" --repo "$GITHUB_REPOSITORY" --reason completed
 
-      - name: Report a failure
-        if: failure()
+      - name: Answer a request that was not built
+        if: failure() || steps.req.outputs.error != '' || steps.image.outputs.error != ''
         env:
-          ERROR: ${{ steps.req.outputs.error }}
+          ERROR: ${{ steps.req.outputs.error || steps.image.outputs.error }}
         run: |
           set -euo pipefail
           run="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
           if [[ -n "$ERROR" ]]; then
-            msg="The request was not built: ${ERROR}"
+            msg="The request was not built: ${ERROR}"$'\n\n'"Change it in the [image picker](https://ppenss.github.io/) and request it again."
           else
-            msg="The build failed. The log is at ${run}; a package that does not exist or conflicts is the usual cause."
-            # apk's own reason names the packages to change.
-            why=$(sed -n '/^ERROR: unable to select packages/,/^make/{/^make/!p}' \
-              "$RUNNER_TEMP/build.log" 2>/dev/null | head -n 60 || true)
+            msg="The build failed. The log is at ${run}."
+            # apk's report, or else its errors and warnings, each once and
+            # without the two that every build prints.
+            log="$RUNNER_TEMP/build.log"
+            why=$(sed -n '/^ERROR: unable to select packages/,/^make/{/^make/!p}' "$log" 2>/dev/null | head -n 60 || true)
+            [[ -n "$why" ]] || why=$(grep -E '^(ERROR|WARNING): ' "$log" 2>/dev/null |
+              grep -vE "can't open config file|No such file or directory$" | awk '!seen[$0]++' | head -n 20 || true)
             [[ -z "$why" ]] || msg+=$'\n\n```\n'"${why}"$'\n```'
           fi
           gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body "$msg"

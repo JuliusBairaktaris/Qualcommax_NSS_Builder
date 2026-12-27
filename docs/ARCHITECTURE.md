@@ -42,7 +42,10 @@ picker fills in. `custom.yml` validates it with
 `scripts/custom-request.py`, runs `make image` in the release's ImageBuilder
 with the release's overlay files, attaches the image to a `custom-<issue>`
 prerelease, answers on the issue and closes it. A daily run deletes custom
-prereleases older than seven days.
+prereleases older than seven days. A request that cannot be built, because no
+feed has a package or two exclude each other, is answered with the reason and
+closed as not planned; its run succeeds, so a failed run is a fault of the
+builder or of a feed.
 
 Each image carries `/etc/ppe-release` (tag, group, site, repository and
 `INDEX`, the release list of its flavour). `ppe-update` reads that list

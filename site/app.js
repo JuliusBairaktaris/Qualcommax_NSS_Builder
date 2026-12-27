@@ -227,6 +227,14 @@ function step(id, cls, ...kids) {
   $(id).replaceChildren(...kids);
 }
 
+// What custom.yml answered on a request it did not build.
+async function refusal(number) {
+  const answer = (await api(`issues/${number}/comments`)).findLast((c) => c.user.login === 'github-actions[bot]');
+  if (!answer) return ['The request was not built.'];
+  const parts = answer.body.split('\n')[0].split(/`([^`]+)`/);
+  return parts.map((p, i) => (i % 2 ? el('code', { textContent: p }) : p));
+}
+
 let tracking = 0;
 async function track(title) {
   const me = ++tracking, since = Date.now() - 60000, until = Date.now() + 45 * 60000;
@@ -250,11 +258,16 @@ async function track(title) {
       run = runs.workflow_runs.find((r) => r.display_title === issue.title && Date.parse(r.created_at) >= Date.parse(issue.created_at)) || run;
       if (run) {
         const done = run.status === 'completed';
-        step('track-run', done ? (run.conclusion === 'success' ? 'ok' : 'bad') : '',
-          'Build ', link(run.html_url, done ? run.conclusion : run.status.replace('_', ' ')), done ? '.' : ' (about 10 minutes).');
+        // The run of a request that cannot be built succeeds; its issue is closed as not planned.
+        const built = done && run.conclusion === 'success' && (await api(`issues/${issue.number}`)).state_reason === 'completed';
+        const refused = done && run.conclusion === 'success' && !built;
+        step('track-run', done ? (built ? 'ok' : 'bad') : '',
+          'Build ', link(run.html_url, !done ? run.status.replace('_', ' ') : refused ? 'refused' : run.conclusion), done ? '.' : ' (about 10 minutes).');
         if (done) {
-          step('track-done', run.conclusion === 'success' ? 'ok' : 'bad',
-            run.conclusion === 'success' ? 'Image ready: download it from ' : 'The reason is posted on ', link(issue.html_url, `#${issue.number}`), '.');
+          const at = link(issue.html_url, `#${issue.number}`);
+          if (built) step('track-done', 'ok', 'Image ready: download it from ', at, '.');
+          else if (refused) step('track-done', 'bad', ...await refusal(issue.number), ' Change the packages above and request the build again (', at, ').');
+          else step('track-done', 'bad', 'The build failed, the log is linked on ', at, '.');
           return;
         }
       }
