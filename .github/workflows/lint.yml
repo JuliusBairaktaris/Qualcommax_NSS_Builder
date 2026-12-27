@@ -87,11 +87,13 @@ jobs:
       - name: Run tests
         run: bash scripts/tests/ppe-update.test.sh
 
-  custom-conflicts-tests:
-    name: custom-conflicts tests
+  custom-image-tests:
+    name: custom image tests
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
       - name: Run tests
-        run: bash scripts/tests/custom-conflicts.test.sh
+        run: |
+          bash scripts/tests/custom-conflicts.test.sh
+          bash scripts/tests/custom-request.test.sh
