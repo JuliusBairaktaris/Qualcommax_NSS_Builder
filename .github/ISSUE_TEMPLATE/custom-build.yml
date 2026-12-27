@@ -1,7 +1,6 @@
 name: Custom image
 description: Build an image with your own package set. The image picker fills this in.
 title: "[build] "
-labels: [custom-build]
 body:
   - type: markdown
     attributes:

@@ -239,7 +239,7 @@ async function track(title) {
     while (!issue) {
       if (me !== tracking || Date.now() > until) return;
       await sleep(15000);
-      const list = await api('issues?labels=custom-build&state=all&sort=created&direction=desc&per_page=10');
+      const list = await api('issues?state=all&sort=created&direction=desc&per_page=20');
       issue = list.find((i) => i.title === title && Date.parse(i.created_at) >= since);
     }
     step('track-issue', 'ok', 'Request ', link(issue.html_url, `#${issue.number}`), ' submitted.');
@@ -333,7 +333,7 @@ async function main() {
   $('add-btn').addEventListener('click', () => addPackages($('add-input').value));
   $('add-input').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); addPackages($('add-input').value); } });
   $('track-runs').href = `https://github.com/${REPO}/actions/workflows/custom.yml`;
-  $('track-mine').href = `https://github.com/${REPO}/issues?q=${encodeURIComponent('is:issue label:custom-build author:@me')}`;
+  $('track-mine').href = `https://github.com/${REPO}/issues?q=${encodeURIComponent('is:issue in:title "[build]" author:@me')}`;
   $('request').addEventListener('click', () => {
     const e = state.entry;
     window.open(issueUrl(), '_blank', 'noopener');
