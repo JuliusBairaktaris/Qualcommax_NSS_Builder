@@ -287,4 +287,33 @@ PATH="$tmp/bin11:$PATH" PPE_UPDATE_LIB=1 PPE_RELEASE=/dev/null PPE_WORK="$tmp/wo
 check "the release list is the flavour's, or releases.json without INDEX" \
   "https://site/releases-flv.json https://site/releases.json " "$(tr '\n' ' ' <"$tmp/fetched11" 2>/dev/null)"
 
+# Case 12: a flavour that goes on under another name. Its list names the new
+# one's, and a release of the new name is newer by its time, whichever name
+# sorts first.
+mkdir -p "$tmp/bin12"
+cat >"$tmp/bin12/uclient-fetch" <<'STUB'
+#!/bin/sh
+while [ $# -gt 1 ]; do [ "$1" = -O ] && out=$2; shift; done
+case "$1" in
+*/releases-old.json) echo '{"latest":"old-1","renamed":"releases-new.json"}' ;;
+*) echo '{"latest":"new-2"}' ;;
+esac >"$out"
+STUB
+cat >"$tmp/bin12/jsonfilter" <<'STUB'
+#!/bin/sh
+sed -n "s/.*\"${4#@.}\":\"\([^\"]*\)\".*/\1/p" "$2"
+STUB
+chmod +x "$tmp/bin12/"*
+check "a renamed flavour goes on with the list of its new name" "new-2" \
+  "$(PATH="$tmp/bin12:$PATH" PPE_UPDATE_LIB=1 PPE_RELEASE=/dev/null PPE_WORK="$tmp/work12" \
+    sh -c ". '$script'; TAG=r1 SITE=https://site INDEX=releases-old.json; index; pick" 2>/dev/null)"
+for t in 'ppe-wifi-offload-20261231T010000Z-9 ppe-switchdev-20270101T010000Z-10 newer' \
+  'ppe-switchdev-20270101T010000Z-10 ppe-wifi-offload-20261231T010000Z-9 older' \
+  'ppe-nss-20261231T010000Z-9 ppe-nss-20270101T010000Z-10 newer' \
+  'ppe-nss-20261231T010000Z-9 ppe-nss-20261231T010000Z-9 older'; do
+  read -r tag latest want <<<"$t"
+  check "$latest is $want than $tag" "$want" \
+    "$(ppe "TAG=$tag LATEST=$latest; if newer; then echo newer; else echo older; fi")"
+done
+
 exit "$fail"

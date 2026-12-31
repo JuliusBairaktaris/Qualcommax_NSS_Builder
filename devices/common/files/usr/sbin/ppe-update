@@ -39,9 +39,9 @@ fetch() {
 }
 
 # Fetches the release list of this image's flavour into $WORK/releases.json,
-# following a move of the site. INDEX in /etc/ppe-release names the flavour's
-# list; images built before the flavours had their own read releases.json,
-# which lists ppe-nss.
+# following a move of the site and a flavour that goes on under another name.
+# INDEX in /etc/ppe-release names the flavour's list; images built before the
+# flavours had their own read releases.json, which lists ppe-nss.
 index() {
 	[ -n "$TAG" ] && [ -n "$SITE" ] || die "this image was not built by the builder (no /etc/ppe-release)"
 	list=${INDEX:-releases.json}
@@ -52,6 +52,8 @@ index() {
 		SITE=$moved
 		fetch "$SITE/$list" "$WORK/releases.json" || die "cannot fetch $SITE/$list: $FETCH_ERR"
 	fi
+	list=$(jsonfilter -i "$WORK/releases.json" -e '@.renamed')
+	[ -z "$list" ] || fetch "$SITE/$list" "$WORK/releases.json" || die "cannot fetch $SITE/$list: $FETCH_ERR"
 }
 
 # The newest release, or with an age in seconds the newest one at least that old.
@@ -88,8 +90,11 @@ lookup() {
 	jsonfilter -i "$WORK/boards.json" -e "$sel.packages[*]" >"$WORK/manifest"
 }
 
+# Whether $LATEST was built after $TAG. A tag is <flavour>-<time>-<run>, and the
+# flavour's name may have changed.
 newer() {
-	[ "$LATEST" != "$TAG" ] && [ "$(printf '%s\n%s\n' "$TAG" "$LATEST" | sort | tail -n1)" = "$LATEST" ]
+	a=${TAG#"${TAG%-*-*}-"} b=${LATEST#"${LATEST%-*-*}-"}
+	[ "$a" != "$b" ] && [ "$(printf '%s\n%s\n' "$a" "$b" | sort | tail -n1)" = "$b" ]
 }
 
 # World entries the new image does not install by itself, and the packages of
