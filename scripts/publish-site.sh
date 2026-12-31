@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Rebuild gh-pages: the image picker (site/), one directory per release with
-# its kmod feeds (<tag>/<group>/), and the indexes the picker and ppe-update
-# read (releases.json, <tag>/boards.json). Directories of deleted releases go.
+# Rebuild gh-pages: the image picker and the pages beside it (site/ with its
+# directories), one directory per release with its kmod feeds (<tag>/<group>/),
+# and the indexes the picker and ppe-update read (releases.json,
+# <tag>/boards.json). Directories of deleted releases go.
 #
 # Required env:
 #   REPO      owner/name
@@ -59,6 +60,9 @@ for d in "$work"/site/*/; do
 done
 [[ -n "${NEW_DIR:-}" ]] && cp -a "$NEW_DIR"/. "$work/site/"
 rsync -a --delete --exclude '/*/' --exclude '/.git' "$SITE_DIR"/ "$work/site/"
+for d in "$SITE_DIR"/*/; do
+  cp -a "$d" "$work/site/"
+done
 touch "$work/site/.nojekyll"
 
 read -ra prefixes <<<"$PREFIXES"
