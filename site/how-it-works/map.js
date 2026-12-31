@@ -5,7 +5,7 @@ const M = RAW.map((r, i) => { const [f, l] = r[6].split(':'); return { i, p: r[0
 for (const e of M) { if (e.p !== null) M[e.p].c.push(e.i); e.d = e.p === null ? 0 : M[e.p].d + 1; }
 export const byName = n => M.findIndex(e => e.n === n);
 export const USERS = {
-	h: 'Linux network drivers', w: 'Linux Wi-Fi drivers', f: 'Wi-Fi firmware and hardware', n: 'Firmware of the network cores', m: 'Several', 0: 'Nobody',
+	h: 'Linux network drivers', w: 'Linux Wi-Fi drivers', f: 'Wi-Fi firmware and hardware', n: 'NSS firmware', m: 'Several', 0: 'Nobody',
 };
 const hex = v => '0x' + v.toString(16).padStart(8, '0');
 const size = s => s >= 1 << 20 ? +(s / (1 << 20)).toFixed(1) + ' MB' : s >= 1024 ? +(s / 1024).toFixed(1) + ' KB' : s + ' bytes';
@@ -13,13 +13,13 @@ export const range = e => hex(e.a) + ' – ' + hex(e.a + e.s - 1);
 const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 
 export function createMap(root, still) {
-	root.innerHTML = '<div class="map-tools"><div class="chips" role="group" aria-label="What to list"><button data-f="in" aria-pressed="true">All blocks</button><button data-f="own">Rings of this driver</button><button data-f="tried">Used by the experiment</button><button data-f="none">Used by nobody</button></div>' +
+	root.innerHTML = '<div class="map-tools"><div class="chips" role="group" aria-label="What to list"><button data-f="in" aria-pressed="true">All blocks</button><button data-f="own">Rings of the new driver</button><button data-f="tried">Used by the experiment</button><button data-f="none">Used by nobody</button></div>' +
 		'<label class="find"><span class="sr">Find a name or an address</span><input type="search" placeholder="Name or address" autocomplete="off" spellcheck="false"></label></div>' +
 		'<div class="map-bar"><nav class="crumbs" aria-label="Where you are"></nav><div class="strip-btn"><button data-z="0.5" aria-label="Zoom in">+</button><button data-z="2" aria-label="Zoom out">−</button></div></div>' +
 		'<div class="strip"><canvas tabindex="0" role="application" aria-label="Address space. Arrow keys move, plus and minus zoom, Enter opens the block in the middle. The table below has the same blocks."></canvas></div>' +
 		'<ul class="legend map-legend"></ul><div class="map-cols"><div class="map-info card" aria-live="polite"></div><div class="map-list"></div></div>';
 	const cv = root.querySelector('canvas'), cx = cv.getContext('2d'), info = root.querySelector('.map-info'), list = root.querySelector('.map-list'), crumbs = root.querySelector('.crumbs');
-	root.querySelector('.map-legend').innerHTML = ['h', 'w', 'f', 'n', 'm', '0'].map(k => [k, USERS[k]]).map(([k, v]) => '<li><i class="u u' + k + '"></i>' + v + '</li>').join('') + '<li><i class="u uo"></i>Ring of this driver</li><li><i class="u ut"></i>Used by the experiment of story 5</li>';
+	root.querySelector('.map-legend').innerHTML = ['h', 'w', 'f', 'n', 'm', '0'].map(k => [k, USERS[k]]).map(([k, v]) => '<li><i class="u u' + k + '"></i>' + v + '</li>').join('') + '<li><i class="u uo"></i>Ring of the new driver</li><li><i class="u ut"></i>Used by the experiment of story 5</li>';
 	let W = 0, H = 0, dpr = 1, v0 = M[0].a, v1 = M[0].a + M[0].s, sel = 0, focus = 0, filter = 'in', q = '', hov = -1, raf = 0, fly = null, lane = 46;
 	const HEAD = 58, LANES = 5;
 	let css = {};
@@ -88,7 +88,7 @@ export function createMap(root, still) {
 		const path = []; for (let i = focus; i !== null; i = M[i].p) path.unshift(i);
 		crumbs.innerHTML = path.map(i => '<button data-i="' + i + '"' + (i === focus ? ' aria-current="true"' : '') + '>' + esc(M[i].n) + '</button>').join('<span>›</span>');
 		const e = M[sel];
-		info.innerHTML = '<h3>' + esc(e.n) + '</h3><p class="mono">' + range(e) + '<br><span class="muted">' + size(e.s) + '</span></p><p>' + esc(e.t) + '</p><p><i class="u u' + e.u + '"></i>Used by: ' + USERS[e.u] + '</p>' + (e.own ? '<p><i class="u uo"></i>A ring that this driver uses</p>' : '') + (e.tried ? '<p><i class="u ut"></i>Used by the experiment of story 5</p>' : '') +
+		info.innerHTML = '<h3>' + esc(e.n) + '</h3><p class="mono">' + range(e) + '<br><span class="muted">' + size(e.s) + '</span></p><p>' + esc(e.t) + '</p><p><i class="u u' + e.u + '"></i>Used by: ' + USERS[e.u] + '</p>' + (e.own ? '<p><i class="u uo"></i>A ring that the new driver uses</p>' : '') + (e.tried ? '<p><i class="u ut"></i>Used by the experiment of story 5</p>' : '') +
 			'<p><a href="' + e.src + '" target="_blank" rel="noopener">Open the source</a></p>';
 		const hit = e => { if (q) { const n = /^0x[0-9a-f]+$/i.test(q) ? +q : NaN; return isNaN(n) ? e.n.toLowerCase().includes(q) : e.d > 0 && n >= e.a && n < e.a + e.s; } return filter === 'own' ? e.own && e.s > 4 : filter === 'tried' ? e.tried || e.near : filter === 'none' ? e.u === '0' && e.s > 4 : e.p === focus; };
 		const rows = M.filter(hit).slice(0, 120);

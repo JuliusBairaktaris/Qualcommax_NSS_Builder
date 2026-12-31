@@ -15,7 +15,7 @@ export const WORDS = {
 	core: ['Arm core', 'One of the four processors that run Linux. In story 1 they do all the work. Every other path tries to spare them.'],
 	stack: ['Network stack', 'The part of Linux that handles packets: firewall, routing, NAT, bridge, queues.'],
 	driver: ['Driver', 'The part of Linux that talks to one piece of hardware.'],
-	port: ['Port', 'A place where frames enter and leave the switch. A socket has one. In this driver a Wi-Fi interface has one too.'],
+	port: ['Port', 'A place where frames enter and leave the switch. A socket has one. In the new driver a Wi-Fi interface has one too.'],
 	nat: ['NAT', 'The router replaces the private address of a device by its own public one, and back again for the answers.'],
 	pppoe: ['PPPoE', 'A login and an extra header that many internet providers use.'],
 	vlan: ['VLAN', 'A number in the header that keeps several networks apart on one cable.'],
@@ -71,33 +71,33 @@ export const BLOCKS = {
 	pcsl: { n: 'SerDes', x: -17.7, z: -8.5, w: 1.7, d: 6.4, h: 1, k: 'die', l: 3, t: 'The [[serdes]] between a PHY and the switch. The driver is pcs-qcom-uniphy.', c: { '*': 'ethtool lan1' } },
 	pcsw: { n: 'SerDes', x: -17.7, z: 4, w: 1.7, d: 3.4, h: 1, k: 'die', l: 3, t: 'The [[serdes]] between a PHY and the switch. The driver is pcs-qcom-uniphy.', c: { '*': 'ethtool wan' } },
 
-	ppe: { n: 'Switch (PPE)', x: -8.6, z: -1, w: 15, d: 24.4, h: 0.25, k: 'tray', l: 1, t: 'The packet engine of the chip. It is a switch that can also route, do [[nat]], add [[pppoe]] and [[vlan]] headers, and shape.', c: { '*': 'ethtool -S wan', xlate: 'cat ' + PPE_DBG + 'resources' } },
+	ppe: { n: 'Switch (PPE)', x: -8.6, z: -1, w: 15, d: 24.4, h: 0.25, k: 'tray', l: 1, t: 'The packet engine of the chip. It is a switch that can also route, do [[nat]], add [[pppoe]] and [[vlan]] headers, and shape.', c: { '*': 'ethtool -S wan', switchdev: 'cat ' + PPE_DBG + 'resources' } },
 	mac: { n: 'Ports (MAC)', x: -14.7, z: -1.5, w: 1.6, d: 19, h: 1.2, k: 'die', l: 3, t: 'One [[port]] for every socket. The MAC checks each frame and counts it.', c: { '*': 'ethtool -S wan' } },
-	parser: { n: 'Parser', x: -10.6, z: -10, w: 4, d: 3.4, h: 1.2, k: 'die', l: 3, t: 'Reads the [[header|headers]] of a frame: addresses, VLAN, PPPoE, IP, ports.', c: { '*': 'ethtool -S wan', xlate: 'ethtool -S wan | grep rx_switch_drop' } },
-	acl: { n: 'Rules (ACL)', x: -5.8, z: -10, w: 4, d: 3.4, h: 1.2, k: 'die', l: 3, t: 'Compares frames with patterns. A rule can drop a frame, mark it, or choose its queue. There are 512 entries.', c: { '*': 'tc -s filter show dev lan1 ingress', xlate: 'tc -s qdisc show dev wan' } },
+	parser: { n: 'Parser', x: -10.6, z: -10, w: 4, d: 3.4, h: 1.2, k: 'die', l: 3, t: 'Reads the [[header|headers]] of a frame: addresses, VLAN, PPPoE, IP, ports.', c: { '*': 'ethtool -S wan', switchdev: 'ethtool -S wan | grep rx_switch_drop' } },
+	acl: { n: 'Rules (ACL)', x: -5.8, z: -10, w: 4, d: 3.4, h: 1.2, k: 'die', l: 3, t: 'Compares frames with patterns. A rule can drop a frame, mark it, or choose its queue. There are 512 entries.', c: { '*': 'tc -s filter show dev lan1 ingress', switchdev: 'tc -s qdisc show dev wan' } },
 	fdb: { n: 'Bridge table', x: -10.6, z: -5.4, w: 4, d: 3.4, h: 1.2, k: 'die', l: 3, t: 'Knows which device is behind which port. This is the [[bridge]] in hardware.', c: { '*': 'bridge fdb show' } },
-	flow: { n: 'Flow and route tables', x: -5.8, z: -5.4, w: 4, d: 3.4, h: 1.2, k: 'die', l: 3, t: 'Knows up to 4,096 directions of [[connection|connections]]: the new addresses for [[nat]] and the way out.', c: { '*': 'grep HW_OFFLOAD /proc/net/nf_conntrack', host: 'grep -c OFFLOAD /proc/net/nf_conntrack', xlate: 'cat ' + PPE_DBG + 'flows' } },
-	queues: { n: 'Queues', x: -8.2, z: 0.4, w: 8.8, d: 4.6, h: 0.5, k: 'queues', l: 3, t: 'Frames wait here before they leave. The switch has 300 queues.', c: { '*': 'ethtool -S wan', xlate: 'ethtool -S wan | grep tx_queue_drop' } },
+	flow: { n: 'Flow and route tables', x: -5.8, z: -5.4, w: 4, d: 3.4, h: 1.2, k: 'die', l: 3, t: 'Knows up to 4,096 directions of [[connection|connections]]: the new addresses for [[nat]] and the way out.', c: { '*': 'grep HW_OFFLOAD /proc/net/nf_conntrack', host: 'grep -c OFFLOAD /proc/net/nf_conntrack', switchdev: 'cat ' + PPE_DBG + 'flows' } },
+	queues: { n: 'Queues', x: -8.2, z: 0.4, w: 8.8, d: 4.6, h: 0.5, k: 'queues', l: 3, t: 'Frames wait here before they leave. The switch has 300 queues.', c: { '*': 'ethtool -S wan', switchdev: 'ethtool -S wan | grep tx_queue_drop' } },
 	sched: { n: 'Scheduler and shaper', x: -8.2, z: 6, w: 8.8, d: 3.4, h: 1.2, k: 'die', l: 3, t: 'Decides which queue sends next and how fast.', c: { '*': 'tc -s qdisc show dev wan' } },
-	vp: { n: 'CPU and Wi-Fi ports', x: -2.3, z: -1.5, w: 1.4, d: 19, h: 1.2, k: 'die', l: 3, t: 'The other side of the switch. Port 0 leads to the Arm cores. From number 64 on there are port numbers without a socket.', c: { '*': 'cat /proc/interrupts', xlate: 'cat ' + PPE_DBG + 'resources' }, s: { xlate: 'Every Wi-Fi interface has a port number of its own here. For the switch it is a port like lan1 or wan.' } },
+	vp: { n: 'CPU and Wi-Fi ports', x: -2.3, z: -1.5, w: 1.4, d: 19, h: 1.2, k: 'die', l: 3, t: 'The other side of the switch. Port 0 leads to the Arm cores. From number 64 on there are port numbers without a socket.', c: { '*': 'cat /proc/interrupts', switchdev: 'cat ' + PPE_DBG + 'resources' }, s: { switchdev: 'Every Wi-Fi interface has a port number of its own here. For the switch it is a port like lan1 or wan.' } },
 
-	edma: { n: 'DMA engine (EDMA)', x: 3.1, z: -1, w: 6.8, d: 24.4, h: 0.25, k: 'tray', l: 1, t: 'Moves frames between the switch and the memory. It works through [[ring|rings]] of [[descriptor|descriptors]].', c: { '*': 'cat /proc/interrupts', xlate: 'devlink health' }, s: { nss: 'Linux keeps one ring of each kind. The firmware of the network cores has the others.', xlate: 'Every port has its own transmit ring. Every core has its own receive ring.' } },
-	rx: { n: 'Receive rings', x: 3.1, z: -9.3, w: 3.6, d: 3.6, h: 1, k: 'ring', r: 1.65, l: 3, t: 'Frames from the switch. The engine writes the frame into the memory and a [[descriptor]] into the ring.', c: { '*': 'cat /proc/interrupts', xlate: 'ethtool -S wan | grep host_rx' } },
-	tx: { n: 'Transmit rings', x: 3.1, z: -4.4, w: 3.6, d: 3.6, h: 1, k: 'ring', r: 1.65, l: 3, t: 'Frames to the switch. The engine reads the descriptor and then fetches the frame from the memory.', c: { '*': 'cat /proc/interrupts', xlate: 'ethtool -S wan | grep tx_ring' } },
-	fill: { n: 'Fill and completion rings', x: 3.1, z: 0.5, w: 3.6, d: 3.6, h: 1, k: 'ring', r: 1.65, l: 3, t: 'Fill rings hold empty buffers for frames that arrive. Completion rings say which frames are sent, so that their memory is free again.', c: { '*': 'cat /proc/interrupts', xlate: 'ethtool -S wan | grep host_rx_no_buffer' } },
-	loop: { n: 'Loop ring', x: 3.1, z: 6.2, w: 3.6, d: 3.6, h: 1, k: 'ring', r: 1.65, l: 3, only: ['xlate'], t: 'A transmit ring that reads the entries of a receive ring. What the switch sends into it comes straight back. The download shaper of this driver uses it.', c: { '*': 'cat ' + PPE_DBG + 'shaper' } },
+	edma: { n: 'DMA engine (EDMA)', x: 3.1, z: -1, w: 6.8, d: 24.4, h: 0.25, k: 'tray', l: 1, t: 'Moves frames between the switch and the memory. It works through [[ring|rings]] of [[descriptor|descriptors]].', c: { '*': 'cat /proc/interrupts', switchdev: 'devlink health' }, s: { nss: 'Linux keeps one ring of each kind. The NSS firmware has the others.', switchdev: 'Every port has its own transmit ring. Every core has its own receive ring.' } },
+	rx: { n: 'Receive rings', x: 3.1, z: -9.3, w: 3.6, d: 3.6, h: 1, k: 'ring', r: 1.65, l: 3, t: 'Frames from the switch. The engine writes the frame into the memory and a [[descriptor]] into the ring.', c: { '*': 'cat /proc/interrupts', switchdev: 'ethtool -S wan | grep host_rx' } },
+	tx: { n: 'Transmit rings', x: 3.1, z: -4.4, w: 3.6, d: 3.6, h: 1, k: 'ring', r: 1.65, l: 3, t: 'Frames to the switch. The engine reads the descriptor and then fetches the frame from the memory.', c: { '*': 'cat /proc/interrupts', switchdev: 'ethtool -S wan | grep tx_ring' } },
+	fill: { n: 'Fill and completion rings', x: 3.1, z: 0.5, w: 3.6, d: 3.6, h: 1, k: 'ring', r: 1.65, l: 3, t: 'Fill rings hold empty buffers for frames that arrive. Completion rings say which frames are sent, so that their memory is free again.', c: { '*': 'cat /proc/interrupts', switchdev: 'ethtool -S wan | grep host_rx_no_buffer' } },
+	loop: { n: 'Loop ring', x: 3.1, z: 6.2, w: 3.6, d: 3.6, h: 1, k: 'ring', r: 1.65, l: 3, only: ['switchdev'], t: 'A transmit ring that reads the entries of a receive ring. What the switch sends into it comes straight back. The download shaper of the new driver uses it.', c: { '*': 'cat ' + PPE_DBG + 'shaper' } },
 
 	arm: { n: 'Four Arm cores', x: 12.4, z: -10, w: 8.8, d: 7.2, h: 0.25, k: 'cores', l: 1, t: 'The processors that run Linux, and with it the web page, the VPN and everything else on the router.', c: { '*': 'top' } },
-	drv: { n: 'Drivers', x: 12.4, z: -10, y: 5.4, w: 8.6, d: 6.8, h: 0.3, k: 'plate', l: 2, f: { z: -17.2, d: 2.7 }, t: 'Software on the Arm cores. One [[driver]] talks to the switch and the DMA engine, another one to the Wi-Fi.', c: { '*': 'ethtool -i wan', xlate: 'ethtool -S wan | grep wifi_rx' }, s: { host: 'qca_edma and qca_ppe for the switch, [[ath11k]] for the Wi-Fi.', nss: 'qca-nss-drv talks to the firmware of the network cores.', xlate: 'qcom-ppe for the switch, [[ath11k]] or ath10k for the Wi-Fi. They pass descriptors to each other.' } },
-	m80211: { n: 'mac80211', x: 12.4, z: -10, y: 8.6, w: 8.6, d: 6.8, h: 0.3, k: 'plate', l: 2, f: { z: -20.7, d: 2.7 }, t: 'Software on the Arm cores, shared by all common Wi-Fi drivers. Every [[station]] has queues here.', c: { '*': 'cat /sys/kernel/debug/ieee80211/phy0/netdev:phy0-ap0/stations/*/aqm' }, s: { xlate: 'It still decides who sends next and how much waits, with ' + (AIRTIME ? '[[airtime]], ' : '') + '[[aql]] and [[fqcodel]].', tried: 'The experiment went past it.', ds: 'Frames of offloaded connections do not come here.', nss: 'Frames that the firmware forwards do not come here.' } },
-	stack: { n: 'Network stack', x: 12.4, z: -10, y: 11.8, w: 8.6, d: 6.8, h: 0.3, k: 'plate', l: 2, f: { z: -24.2, d: 2.7 }, t: 'Software on the Arm cores: firewall, routing, NAT, bridge. The way through it is the longest.', c: { '*': 'cat /proc/net/nf_conntrack' } },
+	drv: { n: 'Drivers', x: 12.4, z: -10, y: 5.4, w: 8.6, d: 6.8, h: 0.3, k: 'plate', l: 2, f: { z: -17.7, d: 2.7 }, t: 'Software on the Arm cores. One [[driver]] talks to the switch and the DMA engine, another one to the Wi-Fi.', c: { '*': 'ethtool -i wan', switchdev: 'ethtool -S wan | grep wifi_rx' }, s: { host: 'qca_edma and qca_ppe for the switch, [[ath11k]] for the Wi-Fi.', nss: 'qca-nss-drv talks to the NSS firmware.', switchdev: 'qcom-ppe for the switch, [[ath11k]] or ath10k for the Wi-Fi. They pass descriptors to each other.' } },
+	m80211: { n: 'mac80211', x: 12.4, z: -10, y: 8.6, w: 8.6, d: 6.8, h: 0.3, k: 'plate', l: 2, f: { z: -21.2, d: 2.7 }, t: 'Software on the Arm cores, shared by all common Wi-Fi drivers. Every [[station]] has queues here.', c: { '*': 'cat /sys/kernel/debug/ieee80211/phy0/netdev:phy0-ap0/stations/*/aqm' }, s: { switchdev: 'It still decides who sends next and how much waits, with ' + (AIRTIME ? '[[airtime]], ' : '') + '[[aql]] and [[fqcodel]].', tried: 'The experiment went past it.', ds: 'Frames of offloaded connections do not come here.', nss: 'Frames that the firmware forwards do not come here.' } },
+	stack: { n: 'Network stack', x: 12.4, z: -10, y: 11.8, w: 8.6, d: 6.8, h: 0.3, k: 'plate', l: 2, f: { z: -24.7, d: 2.7 }, t: 'Software on the Arm cores: firewall, routing, NAT, bridge. The way through it is the longest.', c: { '*': 'cat /proc/net/nf_conntrack' } },
 
-	nss: { n: 'Two network cores (NSS)', x: 11, z: 12.4, w: 7.6, d: 4.2, h: 0.25, k: 'nss', l: 1, t: 'Two extra processors for packets. They run a closed [[firmware]] of the vendor.', c: { '*': 'dmesg | grep -i nss', nss: 'cat /sys/kernel/debug/qca-nss-drv/stats/cpu_load_ubi' }, s: { host: 'Not used.', xlate: 'Not used. This driver leaves them off.', tried: 'Not used.' } },
+	nss: { n: 'NSS cores', x: 11, z: 12.4, w: 7.6, d: 4.2, h: 0.25, k: 'nss', l: 1, t: 'Two extra processors for packets. They run a closed [[firmware]] of the vendor.', c: { '*': 'dmesg | grep -i nss', nss: 'cat /sys/kernel/debug/qca-nss-drv/stats/cpu_load_ubi' }, s: { host: 'Not used.', switchdev: 'Not used. The new driver leaves them off.', tried: 'Not used.' } },
 
 	wifi: { n: 'Built-in Wi-Fi', x: 14, z: 1, w: 13.6, d: 13.8, h: 0.25, k: 'tray', l: 1, t: 'The Wi-Fi block of the chip: a ring interface to Linux, the hardware that builds and checks frames, and the radios.', c: { '*': 'iw dev' } },
-	tcl: { n: 'TCL rings', x: 9.4, z: -3.7, w: 2.8, d: 2.8, h: 1, k: 'ring', r: 1.25, l: 3, t: 'The entrance for frames to send. There are three rings for Linux.', c: { '*': 'cat /sys/kernel/debug/ath11k/*/soc_dp_stats' }, s: { nss: 'The firmware of the network cores writes these rings.' } },
-	wbm: { n: 'WBM rings', x: 9.4, z: -0.2, w: 2.8, d: 2.8, h: 1, k: 'ring', r: 1.25, l: 3, t: 'Reports of the Wi-Fi hardware: this frame is sent, its memory is free.', c: { '*': 'cat /sys/kernel/debug/ath11k/*/soc_dp_stats' }, s: { nss: 'The firmware of the network cores reads these rings.' } },
-	reo: { n: 'REO rings', x: 9.4, z: 3.3, w: 2.8, d: 2.8, h: 1, k: 'ring', r: 1.25, l: 3, t: 'Received frames, sorted into the right order. There are four rings for Linux.', c: { '*': 'cat /sys/kernel/debug/ath11k/*/soc_dp_stats' }, s: { nss: 'The firmware of the network cores reads these rings.' } },
+	tcl: { n: 'TCL rings', x: 9.4, z: -3.7, w: 2.8, d: 2.8, h: 1, k: 'ring', r: 1.25, l: 3, t: 'The entrance for frames to send. There are three rings for Linux.', c: { '*': 'cat /sys/kernel/debug/ath11k/*/soc_dp_stats' }, s: { nss: 'The NSS firmware writes these rings.' } },
+	wbm: { n: 'WBM rings', x: 9.4, z: -0.2, w: 2.8, d: 2.8, h: 1, k: 'ring', r: 1.25, l: 3, t: 'Reports of the Wi-Fi hardware: this frame is sent, its memory is free.', c: { '*': 'cat /sys/kernel/debug/ath11k/*/soc_dp_stats' }, s: { nss: 'The NSS firmware reads these rings.' } },
+	reo: { n: 'REO rings', x: 9.4, z: 3.3, w: 2.8, d: 2.8, h: 1, k: 'ring', r: 1.25, l: 3, t: 'Received frames, sorted into the right order. There are four rings for Linux.', c: { '*': 'cat /sys/kernel/debug/ath11k/*/soc_dp_stats' }, s: { nss: 'The NSS firmware reads these rings.' } },
 	wtx: { n: 'Send hardware', x: 14.2, z: -3.2, w: 3.8, d: 3.4, h: 1.2, k: 'die', l: 3, t: 'Turns Ethernet frames into Wi-Fi frames, packs many of them together and encrypts them.', c: { '*': 'iw dev phy0-ap0 station dump' } },
 	wrx: { n: 'Receive hardware', x: 14.2, z: 2.4, w: 3.8, d: 3.4, h: 1.2, k: 'die', l: 3, t: 'Decrypts received frames and puts them into the memory.', c: { '*': 'iw dev phy0-ap0 station dump' } },
 	radio: { n: 'Radios', x: 18.6, z: -0.4, w: 2.4, d: 9, h: 1.2, k: 'die', l: 3, t: 'Turn bits into radio signals and back.', c: { '*': 'iw dev phy0-ap0 survey dump' } },
@@ -105,7 +105,7 @@ export const BLOCKS = {
 	ant: { n: 'Antennas', x: 27.5, z: -0.4, w: 6, d: 8, h: 0.9, k: 'fem', l: 2, t: 'Amplifiers and antennas on the board.', c: { '*': 'iw dev phy0-ap0 info' } },
 
 	pcie: { n: 'PCIe', x: 18.9, z: 12.4, w: 2.4, d: 4.2, h: 1.1, k: 'die', l: 3, t: 'The slot for an extra card. The card reads and writes the memory by itself.', c: { '*': 'ls /sys/bus/pci/devices' } },
-	card: { n: 'Wi-Fi card', x: 28, z: 12.4, w: 7, d: 5.4, h: 0.8, k: 'card', l: 2, nm: { ds: 'Wi-Fi 7 chip' }, t: 'A second Wi-Fi on a card, on some boards.', c: { '*': 'iw dev' }, s: { xlate: 'ath11k, ath10k and ath10k-ct cards use the same path as the built-in radios.', ds: 'A QCN9274. Its rings and those of the DMA engine are the same memory.' } },
+	card: { n: 'Wi-Fi card', x: 28, z: 12.4, w: 7, d: 5.4, h: 0.8, k: 'card', l: 2, nm: { ds: 'Wi-Fi 7 chip' }, t: 'A second Wi-Fi on a card, on some boards.', c: { '*': 'iw dev' }, s: { switchdev: 'ath11k, ath10k and ath10k-ct cards use the same path as the built-in radios.', ds: 'A QCN9274. Its rings and those of the DMA engine are the same memory.' } },
 	ddr: { n: 'Memory (DDR)', x: 2, z: -18.3, w: 11.4, d: 3.4, h: 1, k: 'ddr', l: 1, t: 'The memory chips. Frames and rings lie here. Most of the time a frame does not move: only its [[descriptor]] goes from hand to hand.', c: { '*': 'free' } },
 
 	p2t: { n: 'PPE2TCL ring', x: 0.6, z: 13.2, w: 2.8, d: 2.8, h: 1, k: 'ring', r: 1.25, l: 3, only: ['ds'], t: 'A ring in the memory that both sides share. The DMA engine writes it as its receive ring. The Wi-Fi chip reads it as its transmit ring.' },
@@ -116,15 +116,15 @@ export const BLOCKS = {
 /*
  * Stories. A step has: h, a title; t, the text; p, what moves: [path, what, who]. In a path a block
  * with - or + behind it is touched on its left or right side. what: f frame, d descriptor, i message.
- * who: h hardware, a an Arm core, n a network core. on: more blocks to light up. q: how full the queues
+ * who: h hardware, a an Arm core, n NSS. on: more blocks to light up. q: how full the queues
  * are. m: the frames get a congestion mark on the way. g: distance between them. w: who touches the
  * frame, when it is not simply the busiest of the paths.
  */
 const LAN_IN = 'pc lan2 phyl pcsl mac', WAN_IN = 'inet wan phyw pcsw mac', WAN_OUT = 'mac pcsw phyw wan inet';
 export const STORIES = [
 {
-	id: 'host', n: 'OpenWrt without offload', s: 'Without offload',
-	t: 'This is OpenWrt today with hardware [[offload]] turned off. The [[core|Arm cores]] route every [[frame]]. It works for everything, but a fast download keeps the cores busy.',
+	id: 'host', n: 'Current OpenWrt main with DSA driver', s: 'Current OpenWrt main with DSA driver',
+	t: 'This is OpenWrt main today, with hardware [[offload]] turned off. The [[core|Arm cores]] route every [[frame]]. It works for everything, but a fast download keeps the cores busy. With offload on, the switch forwards wired connections. Wi-Fi still goes this way.',
 	hide: ['peer', 'card'], dim: ['nss', 'ce', 'pcie'],
 	tracks: [
 	{ id: 'lan-wan', n: 'LAN to WAN', steps: [
@@ -155,36 +155,36 @@ export const STORIES = [
 	] },
 	] },
 {
-	id: 'nss', n: 'Network cores (NSS)', s: 'Network cores',
-	t: 'The chip has two more processors, made for packets. The software of the vendor and the OpenWrt builds with NSS run a closed [[firmware]] on them. Linux gives most of the rings to this firmware.',
+	id: 'nss', n: 'NSS cores', s: 'NSS cores',
+	t: 'The NSS cores are two more processors in the chip, made for packets. The software of the vendor and the OpenWrt builds with NSS run a closed [[firmware]] on them. Linux gives most of the rings to this firmware.',
 	hide: ['peer', 'card'], dim: ['ce', 'pcie'],
 	tracks: [
 	{ id: 'first', n: 'First packets', steps: [
-		{ h: 'A new connection', t: 'The first packet of a [[connection]] comes in. The receive rings belong to the network cores now, so a network core gets it.', p: [[LAN_IN + ' parser vp rx', 'f', 'h'], ['rx nss-', 'd', 'n']] },
+		{ h: 'A new connection', t: 'The first packet of a [[connection]] comes in. The receive rings belong to NSS now, so NSS gets it.', p: [[LAN_IN + ' parser vp rx', 'f', 'h'], ['rx nss-', 'd', 'n']] },
 		{ h: 'Not known yet', t: 'The [[firmware]] does not know this connection. It passes the packet to Linux.', p: [['nss- arm-', 'd', 'n'], ['arm- drv- stack-', 'f', 'a']] },
 		{ h: 'Linux decides', t: 'The [[stack]] checks the firewall and routes the packet as usual. It goes back to the firmware, which sends it.', p: [['stack+ drv+ arm+', 'f', 'a'], ['arm+ nss+', 'd', 'a'], ['nss+ tx vp queues sched ' + WAN_OUT, 'f', 'n']] },
 		{ h: 'The firmware is told', t: 'A module of the vendor, the connection manager, sees the new connection. It sends the firmware a message with the addresses and the way out.', p: [['stack+ drv+ arm+ nss+', 'i', 'a']], w: 'An Arm core sends a message. No frame is touched.' },
 	] },
 	{ id: 'lan-wan', n: 'LAN to WAN', steps: [
 		{ h: 'A frame arrives', t: 'The next [[frame]] of the same connection comes in. The DMA engine writes it into the memory.', p: [[LAN_IN + ' parser vp rx', 'f', 'h'], ['rx ddr', 'f', 'h']] },
-		{ h: 'A network core routes it', t: 'The firmware finds the connection in its list. It changes the headers for [[nat]] and adds [[pppoe]] or [[vlan]]. The Arm cores do not see the frame.', p: [['rx nss-', 'd', 'n'], ['nss+ tx', 'd', 'n']], on: ['ddr'] },
+		{ h: 'NSS routes it', t: 'The firmware finds the connection in its list. It changes the headers for [[nat]] and adds [[pppoe]] or [[vlan]]. The Arm cores do not see the frame.', p: [['rx nss-', 'd', 'n'], ['nss+ tx', 'd', 'n']], on: ['ddr'] },
 		{ h: 'Out to the internet', t: 'The DMA engine fetches the frame, and the switch sends it.', p: [['ddr tx vp', 'f', 'h'], ['vp queues sched ' + WAN_OUT, 'f', 'h']], q: 'low' },
 		{ h: 'Or the switch alone', t: 'The firmware can also write a wired connection into the tables of the switch. Then the switch forwards its frames, and no core of any kind is needed.', p: [[LAN_IN + ' parser flow queues sched ' + WAN_OUT, 'f', 'h']], q: 'low' },
 	] },
 	{ id: 'wifi-down', n: 'Wi-Fi download', steps: [
-		{ h: 'From the internet', t: 'The frame comes in at the WAN socket. A network core gets the [[descriptor]].', p: [[WAN_IN + ' parser vp rx', 'f', 'h'], ['rx ddr', 'f', 'h'], ['rx nss-', 'd', 'n']] },
-		{ h: 'The Wi-Fi rings are theirs too', t: 'Linux has given the firmware the [[ring|rings]] of the Wi-Fi as well. The network core routes the frame and writes a descriptor into a TCL ring.', p: [['nss- tcl', 'd', 'n']], on: ['ddr'] },
+		{ h: 'From the internet', t: 'The frame comes in at the WAN socket. NSS gets the [[descriptor]].', p: [[WAN_IN + ' parser vp rx', 'f', 'h'], ['rx ddr', 'f', 'h'], ['rx nss-', 'd', 'n']] },
+		{ h: 'The Wi-Fi rings are theirs too', t: 'Linux has given the firmware the [[ring|rings]] of the Wi-Fi as well. NSS routes the frame and writes a descriptor into a TCL ring.', p: [['nss- tcl', 'd', 'n']], on: ['ddr'] },
 		{ h: 'To the phone', t: 'The Wi-Fi hardware fetches the frame, encrypts it and sends it. The Arm cores stay free. But the frame does not pass the queues of [[mac80211]], and the program that decides is not open.', p: [['ddr wtx radio ant phone', 'f', 'h'], ['tcl wtx', 'd', 'h'], ['wtx wbm', 'd', 'h'], ['wbm nss+', 'd', 'n']] },
 	] },
 	{ id: 'wifi-up', n: 'Wi-Fi upload', steps: [
 		{ h: 'From the air', t: 'The Wi-Fi hardware receives and decrypts the frame, and writes it into the memory.', p: [['phone ant radio wrx', 'f', 'h'], ['wrx ddr', 'f', 'h'], ['wrx reo', 'd', 'h']] },
-		{ h: 'A network core routes it', t: 'The network core reads the REO ring. It finds the connection, changes the headers and writes a descriptor into a transmit ring.', p: [['reo nss-', 'd', 'n'], ['nss- tx', 'd', 'n']], on: ['ddr'] },
+		{ h: 'NSS routes it', t: 'NSS reads the REO ring. It finds the connection, changes the headers and writes a descriptor into a transmit ring.', p: [['reo nss-', 'd', 'n'], ['nss- tx', 'd', 'n']], on: ['ddr'] },
 		{ h: 'Out to the internet', t: 'The DMA engine fetches the frame, and the switch sends it.', p: [['ddr tx vp queues sched ' + WAN_OUT, 'f', 'h']], q: 'low' },
 	] },
 	] },
 {
-	id: 'xlate', n: 'This driver (ppe-xlate)', s: 'This driver',
-	t: 'The [[driver]] of the pull request is called qcom-ppe, the project is called ppe-xlate. The switch forwards everything it can, also for the Wi-Fi. The network cores stay off. An Arm core only passes a [[descriptor]] on between the switch and the radio.',
+	id: 'switchdev', n: 'New driver with ppe-switchdev', s: 'New driver with ppe-switchdev',
+	t: 'The [[driver]] of the pull request is called qcom-ppe, the project is called ppe-switchdev. The switch forwards everything it can, also for the Wi-Fi. NSS stays off. An Arm core only passes a [[descriptor]] on between the switch and the radio.',
 	hide: ['peer'], dim: ['nss', 'ce'],
 	tracks: [
 	{ id: 'wired', n: 'LAN and WAN', steps: [
@@ -260,7 +260,7 @@ export const STORIES = [
 	] },
 {
 	id: 'tried', n: 'Tried and not used', s: 'Tried, not used',
-	t: 'Can IPQ807x do without any core per frame, like the newer chip? I built an experiment with parts of the Wi-Fi block that [[ath11k]] has no work for: the last two [[ce|copy engines]]. It worked. This driver does not use it, and the last step says why.',
+	t: 'Can IPQ807x do without any core per frame, like the newer chip? I built an experiment with parts of the Wi-Fi block that [[ath11k]] has no work for: the last two [[ce|copy engines]]. It worked. The new driver does not use it, and the last step says why.',
 	hide: ['peer', 'card'], dim: ['nss', 'pcie'],
 	tracks: [
 	{ id: 'down', n: 'Download', steps: [
@@ -269,14 +269,14 @@ export const STORIES = [
 		{ h: 'First copy: CE11', t: 'CE11 copies the two bytes with the length from the descriptor into the TCL entry. ath11k lists this [[ce|copy engine]] as not used.', p: [['rx ce11', 'd', 'h'], ['ce11 tcl', 'd', 'h']], on: ['ddr'] },
 		{ h: 'Second copy: CE10', t: 'These bytes also hold bits that the Wi-Fi would misread. CE10 looks up the clean value in a small table and copies it over. ath11k gives CE10 a ring, but nothing uses it.', p: [['lut ce10', 'd', 'h'], ['ce10 tcl', 'd', 'h']] },
 		{ h: 'To the radio', t: 'The Wi-Fi hardware finds a complete entry. It fetches the frame and sends it. No core has seen the frame. A core still moved the ring positions and kept the queues short, for many frames at once.', p: [['tcl wtx', 'd', 'h'], ['ddr wtx radio ant phone', 'f', 'h']] },
-		{ h: 'Why it is not used', t: 'It is a private path from ring to ring, past [[mac80211]]. Linux would not take that. And it saves little: the experiment had 4.2 % load at 948 Mbit/s in one run, this driver has 7.8 % at 928.', p: [['rx ce11 tcl', 'd', 'h']], on: ['m80211'], card: 'load-down' },
+		{ h: 'Why it is not used', t: 'It is a private path from ring to ring, past [[mac80211]]. Linux would not take that. And it saves little: the experiment had 4.2 % load at 948 Mbit/s in one run, the new driver has 7.8 % at 928.', p: [['rx ce11 tcl', 'd', 'h']], on: ['m80211'], card: 'load-down' },
 	] },
 	{ id: 'up', n: 'Upload', steps: [
 		{ h: 'From the air', t: 'The Wi-Fi hardware writes received frames into the memory. Their descriptors go to the fourth REO ring, which the experiment took for itself.', p: [['phone ant radio wrx ddr', 'f', 'h'], ['wrx reo', 'd', 'h']] },
 		{ h: 'First copy: CE11', t: 'CE11 copies the address of the frame from the REO entry into a transmit descriptor of the DMA engine. It also puts the length where the second copy needs it.', p: [['reo ce11', 'd', 'h'], ['ce11 tx', 'd', 'h']] },
 		{ h: 'Second copy: CE10', t: 'CE10 writes the [[preheader]] in front of the frame, so that the switch knows the port. It gets the length in the right form out of two tables of 64 KB.', p: [['lut ce10', 'd', 'h'], ['ce10 tx', 'd', 'h'], ['ce10 ddr', 'd', 'h']] },
 		{ h: 'Into the switch', t: 'The DMA engine finds a complete descriptor. It fetches the frame, and the switch routes it.', p: [['ddr tx vp parser flow queues sched ' + WAN_OUT, 'f', 'h']], q: 'low' },
-		{ h: 'Why it is not used', t: 'The reason is the same: a private path that mainline Linux would not take. The experiment had 4.7 % load at 948 Mbit/s in one run, this driver has 5.9 % at 940.', p: [['reo ce11 tx', 'd', 'h']], on: ['m80211'], card: 'load-up' },
+		{ h: 'Why it is not used', t: 'The reason is the same: a private path that mainline Linux would not take. The experiment had 4.7 % load at 948 Mbit/s in one run, the new driver has 5.9 % at 940.', p: [['reo ce11 tx', 'd', 'h']], on: ['m80211'], card: 'load-up' },
 	] },
 	] },
 ];

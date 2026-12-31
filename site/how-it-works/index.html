@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>How a frame travels through the IPQ807x</title>
-<meta name="description" content="An interactive model of the network hardware in IPQ807x routers: the switch, the DMA engine, the Arm cores, the network cores and the Wi-Fi. Follow a frame step by step, with and without offload.">
+<meta name="description" content="An interactive model of the network hardware in IPQ807x routers: the switch, the DMA engine, the Arm cores, NSS and the Wi-Fi. Follow a frame step by step, with and without offload.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="How a frame travels through the IPQ807x">
 <meta property="og:description" content="An interactive model of the network hardware in IPQ807x routers. Follow a frame step by step, with and without offload.">
@@ -22,7 +22,7 @@
 <body>
 <a class="skip" href="#text">Skip to the text version</a>
 <header class="top">
-  <a class="home" href="../" title="ppe-nss firmware">ppe-xlate</a>
+  <a class="home" href="../" title="ppe-nss firmware">ppe-switchdev</a>
   <h1>How a frame travels</h1>
   <nav class="tabs" aria-label="Views">
     <a href="#stories" data-view="stories" aria-current="page">Stories</a>
@@ -45,7 +45,7 @@
       <ul class="legend stage-legend" aria-label="Colours">
         <li><i class="tok th"></i>Hardware</li>
         <li><i class="tok ta"></i>Arm core works</li>
-        <li data-nss><i class="tok tn"></i>Network core works</li>
+        <li data-nss><i class="tok tn"></i>NSS works</li>
         <li><i class="tok big"></i>Frame</li>
         <li><i class="tok small"></i>Descriptor or message</li>
         <li data-mark hidden><i class="tok mk"></i>Marked frame</li>
