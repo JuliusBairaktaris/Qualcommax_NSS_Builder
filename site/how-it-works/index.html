@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>How a frame travels through the IPQ807x</title>
+<meta name="description" content="An interactive model of the network hardware in IPQ807x routers: the switch, the DMA engine, the Arm cores, the network cores and the Wi-Fi. Follow a frame step by step, with and without offload.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="How a frame travels through the IPQ807x">
+<meta property="og:description" content="An interactive model of the network hardware in IPQ807x routers. Follow a frame step by step, with and without offload.">
+<meta property="og:url" content="https://ppenss.github.io/how-it-works/">
+<meta property="og:image" content="https://ppenss.github.io/how-it-works/preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0080b3">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='6' width='20' height='20' rx='4' fill='%230077a8'/%3E%3Cpath d='M2 12h4M2 20h4M26 12h4M26 20h4M12 2v4M20 2v4M12 26v4M20 26v4' stroke='%230077a8' stroke-width='3'/%3E%3Cpath d='M11 16h9m-4-4 4 4-4 4' stroke='%23fff' stroke-width='2.6' fill='none'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<link rel="modulepreload" href="data.js">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<a class="skip" href="#text">Skip to the text version</a>
+<header class="top">
+  <a class="home" href="../" title="ppe-nss firmware">ppe-xlate</a>
+  <h1>How a frame travels</h1>
+  <nav class="tabs" aria-label="Views">
+    <a href="#stories" data-view="stories" aria-current="page">Stories</a>
+    <a href="#map" data-view="map">Register map</a>
+    <a href="#numbers" data-view="numbers">Numbers</a>
+    <a href="#text" data-view="text">Text</a>
+  </nav>
+  <a class="pr" href="https://github.com/openwrt/openwrt/pull/28166"><span class="long">Pull request</span><span class="short" hidden>PR</span></a>
+  <button id="theme" class="icon" aria-label="Dark or light"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z"/></svg></button>
+</header>
+
+<main>
+<section id="v-stories" class="view">
+  <div class="stories" role="group" aria-label="Stories"></div>
+  <div class="stagebox">
+    <div class="stage" id="stage">
+      <canvas id="gl" aria-hidden="true"></canvas>
+      <div id="flat" class="flatbox" hidden></div>
+      <div id="labels" class="labels"></div>
+      <ul class="legend stage-legend" aria-label="Colours">
+        <li><i class="tok th"></i>Hardware</li>
+        <li><i class="tok ta"></i>Arm core works</li>
+        <li data-nss><i class="tok tn"></i>Network core works</li>
+        <li><i class="tok big"></i>Frame</li>
+        <li><i class="tok small"></i>Descriptor or message</li>
+        <li data-mark hidden><i class="tok mk"></i>Marked frame</li>
+      </ul>
+      <div class="stage-btn">
+        <button id="b-follow" title="Follow the frame (R)" aria-label="Follow the frame"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><circle cx="12" cy="12" r="2.4"/></svg></button>
+        <button id="b-in" title="Zoom in (+)" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+        <button id="b-out" title="Zoom out (-)" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+        <button id="b-flat" title="3D or flat (F)"><span>Flat</span></button>
+      </div>
+      <p id="note" class="note" hidden></p>
+    </div>
+    <div class="player">
+      <button id="b-prev" aria-label="Step back" title="Step back (left arrow)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button id="b-play" class="play" aria-label="Play" title="Play or pause (space)"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h4v14H7zM14 5h4v14h-4z"/></svg><span>Play</span></button>
+      <button id="b-next" aria-label="Next step" title="Next step (right arrow)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+      <ol id="dots" class="dots" aria-label="Steps"></ol>
+      <button id="b-speed" class="speed" aria-label="Speed" title="Speed (S)">1x</button>
+    </div>
+    <aside class="panel" id="panel" aria-label="What happens"></aside>
+    <div id="block" class="block card" role="dialog" aria-label="Block" hidden></div>
+  </div>
+</section>
+<section id="v-map" class="view page" hidden>
+  <h2>Register map</h2>
+  <p>Every block of the chip has addresses. The driver writes to an address to change what the hardware does. Here you can zoom from the whole chip down to one <button class="term" data-w="register">register</button>. Drag to move, use the wheel or two fingers to zoom, and tap a block to open it.</p>
+  <div id="map"></div>
+</section>
+<section id="v-numbers" class="view page" hidden></section>
+<section id="v-text" class="view page prose" hidden></section>
+</main>
+<div id="pop" class="pop" role="tooltip" hidden></div>
+<noscript><div class="page"><p>This page is a model that runs in your browser and needs JavaScript. The <a href="https://github.com/openwrt/openwrt/pull/28166">pull request</a> has the same explanation in short, as text.</p></div></noscript>
+</body>
+</html>
