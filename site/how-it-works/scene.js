@@ -1,7 +1,7 @@
 /* The model in 3D. */
 import * as T from './vendor/three.min.js';
 import { BLOCKS } from './data.js';
-import { CE_X, baseId, blockOf, touched, visible } from './paths.js';
+import { CE_X, LANE, SOFT, baseId, blockOf, touched, visible } from './paths.js';
 
 const LOOK = {
 	light: {
@@ -9,7 +9,7 @@ const LOOK = {
 		arm: 0xf7e6d6, nss: 0xd8efe8, card: 0x5f7f92, h: 0x257de0, a: 0xf47230, n: 0x00b894, mark: 0xffb800, ghost: 0x55616c, env: 0.42, hemi: 0.75, sun: 1.75, glow: 0.12,
 	},
 	dark: {
-		bg: 0x14171b, board: 0x1d3a36, trace: 0x2c514b, soc: 0x20262d, tray: 0x2a323b, die: 0x46515d, metal: 0x7b858f, dark: 0x14181d, plate: 0x8fa3b8,
+		bg: 0x14171b, board: 0x1d3a36, trace: 0x2c514b, soc: 0x20262d, tray: 0x2a323b, die: 0x46515d, metal: 0x7b858f, dark: 0x14181d, plate: 0x5b6d80,
 		arm: 0x574a40, nss: 0x3d534d, card: 0x2a3d4c, h: 0x4a9cf5, a: 0xf2742f, n: 0x12c2a0, mark: 0xffc93c, ghost: 0x6b7885, env: 0.42, hemi: 0.75, sun: 2.1, glow: 0.16,
 	},
 };
@@ -85,7 +85,7 @@ export function createScene(canvas, wrap) {
 		while (spots.length < 90) {
 			const x = -32 + rnd() * 65, z = -21 + rnd() * 39;
 			const inside = (cx, cz, w, d) => Math.abs(x - cx) < w / 2 && Math.abs(z - cz) < d / 2;
-			if (inside(1.1, 0.2, 43.5, 34) || inside(-30.5, -4.5, 8, 24) || inside(-24, -3, 14, 22) || inside(3.4, -18.3, 21, 5.6) || inside(28, 6, 11, 23)) continue;
+			if (inside(1.1, 0.2, 43.5, 34) || inside(-30.5, -4.5, 8, 24) || inside(-24, -3, 14, 22) || inside(0, -18.3, 19, 5.6) || inside(28, 6, 11, 23)) continue;
 			spots.push([x, z, rnd() > 0.5 ? 0 : Math.PI / 2, 0.7 + rnd() * 0.8]);
 		}
 		const smd = new T.InstancedMesh(rounded(0.9, 0.36, 0.5, 0.06), shared.metal, spots.length);
@@ -95,7 +95,7 @@ export function createScene(canvas, wrap) {
 
 	/* ---- blocks ---- */
 	const onChip = new Set(['pcsl', 'pcsw', 'ppe', 'edma', 'arm', 'nss', 'wifi', 'pcie', 'p2t', 'r2p']);
-	const inTray = new Set(['mac', 'parser', 'acl', 'fdb', 'flow', 'queues', 'sched', 'vp', 'rx', 'tx', 'fill', 'loop', 'tcl', 'wbm', 'reo', 'wtx', 'wrx', 'radio', 'ce']);
+	const inTray = new Set(['mac', 'parser', 'acl', 'fdb', 'flow', 'queues', 'sched', 'vp', 'rx', 'tx', 'fill', 'loop', 'tcl', 'wbm', 'reo', 'wtx', 'wrx', 'radio', 'ce', 'drv', 'm80211', 'stack']);
 	const floor = id => inTray.has(id) ? TOP + 0.25 : onChip.has(id) ? TOP : ['pc', 'nas', 'inet', 'phone', 'peer'].includes(id) ? -1.3 : -0.05;
 	const seg = rounded(0.52, 0.42, 0.74, 0.08), segS = rounded(0.2, 0.26, 0.26, 0.05);
 
@@ -107,7 +107,7 @@ export function createScene(canvas, wrap) {
 
 	for (const [id, b] of Object.entries(BLOCKS)) {
 		const g = new T.Group(); scene.add(g);
-		const y0 = b.y ?? floor(id), m = mat('die'), P = { id, g, mats: [m], spin: [], top: y0 + b.h, b };
+		const y0 = floor(id), m = mat('die'), P = { id, g, mats: [m], spin: [], top: y0 + b.h, b };
 		const at = (geo, mt, x, y, z, cast) => mesh(geo, mt, b.x + x, y0 + y, b.z + z, g, cast);
 		switch (b.k) {
 		case 'tray': m.userData.role = 'tray'; m.roughness = 0.7; at(rounded(b.w, b.h, b.d, 0.12), m, 0, b.h / 2, 0, false); break;
@@ -121,10 +121,9 @@ export function createScene(canvas, wrap) {
 			at(rounded(b.w, b.h, b.d, 0.14), met, 0, b.h / 2, 0); at(new T.BoxGeometry(0.3, b.h * 0.6, b.d * 0.66), m, -b.w / 2 - 0.02, b.h * 0.46, 0, false); break; }
 		case 'cores': case 'nss': { const c = b.k === 'cores' ? 'arm' : 'nss', die = mat(c); m.userData.role = 'tray'; m.roughness = 0.7; P.mats.push(die); P.top = y0 + 1.5;
 			at(rounded(b.w, b.h, b.d, 0.12), m, 0, b.h / 2, 0, false);
-			const n = c === 'arm' ? [[-2.1, -1.7], [2.1, -1.7], [-2.1, 1.7], [2.1, 1.7]] : [[-1.8, 0], [1.8, 0]];
-			for (const [x, z] of n) at(rounded(c === 'arm' ? 3.5 : 2.9, 1.25, c === 'arm' ? 2.8 : 3, 0.2), die, x, 0.85, z); break; }
-		case 'plate': m.userData.role = 'plate'; m.transparent = true; m.roughness = 0.2; m.depthWrite = false; P.glass = 0.42;
-			at(rounded(b.w, b.h, b.d, 0.14), m, 0, b.h / 2, 0, false); g.renderOrder = 2; break;
+			const n = c === 'arm' ? [-4.45, -1.5, 1.45, 4.4].map(x => [x, 2.8]) : [[-1.8, 0], [1.8, 0]];
+			for (const [x, z] of n) at(rounded(c === 'arm' ? 2.65 : 2.9, c === 'arm' ? 0.8 : 1.25, c === 'arm' ? 1.75 : 3, 0.2), die, x, c === 'arm' ? 0.6 : 0.85, z); break; }
+		case 'step': m.userData.role = 'plate'; at(rounded(b.w, b.h, b.d, 0.14), m, 0, b.h / 2, 0); break;
 		case 'ring': { const base = at(new T.CylinderGeometry(b.r + 0.62, b.r + 0.62, 0.16, 40), shared.metal, 0, 0.08, 0, false); base.material = mat('tray'); P.mats.push(base.material);
 			P.spin.push(ringMesh(b.r, b.r > 1.5 ? 16 : 12, seg, m, g, b.x, y0 + 0.45, b.z)); P.top = y0 + 0.8; break; }
 		case 'ces': { m.userData.role = 'tray'; at(rounded(b.w, 0.16, b.d, 0.07), m, 0, 0.08, 0, false); P.top = y0 + 0.5; P.ce = [];
@@ -172,8 +171,9 @@ export function createScene(canvas, wrap) {
 		const P = parts[id], b = P.b;
 		let x = b.x, z = b.z, y = P.top + 0.35;
 		if (side) {
-			if (b.k === 'plate' || b.k === 'cores') { x += side * 2.7; z += 0.6; } else x += side * 1.8;
+			x += SOFT.has(id) ? LANE[side < 0 ? '-' : '+'] : side * 1.8;
 		}
+		if (id === 'arm') z += 2.8;
 		if (id === 'ant') { x += 3.4 - 0; y = 9.6; z += 1; }
 		if (id === 'card') y = P.top + 0.3;
 		if (id === 'inet') y = 1.4;
@@ -196,7 +196,10 @@ export function createScene(canvas, wrap) {
 				z = Math.max(-10, Math.min(7, z));
 			}
 			const p = anchor(s, z);
-			if (pts.length) {
+			/* Frames between the memory and the Wi-Fi go around the cores. */
+			const last = i && baseId(names[i - 1]);
+			if ((last === 'ddr' && ['wtx', 'pcie'].includes(id)) || (id === 'ddr' && ['wrx', 'pcie'].includes(last))) pts.push(...[-14.6, -7].map(q => new T.Vector3(7.35, 1.9, q)).sort((q, r) => last === 'ddr' ? q.z - r.z : r.z - q.z));
+			else if (pts.length) {
 				const a = pts[pts.length - 1], d = a.distanceTo(p), flat = Math.hypot(a.x - p.x, a.z - p.z);
 				const lift = flat < 0.5 ? 0 : Math.min(0.25 + d * 0.13, 3.2);
 				const mid = new T.Vector3((a.x + p.x) / 2, Math.max(a.y, p.y) + lift, (a.z + p.z) / 2);
@@ -309,7 +312,7 @@ export function createScene(canvas, wrap) {
 			m.color.setHex(look[role] ?? look.die).lerp(c1, l * strong);
 			if (m.userData.screen) m.color.setHex(look.h).lerp(c0.setHex(look.dark), 0.35 * (1 - l));
 			m.emissive.copy(c1); m.emissiveIntensity = l * look.glow * (role === 'tray' || role === 'metal' ? 0.25 : 1) + (s.sel ? 0.35 : 0);
-			const o = (P.glass ? P.glass + l * 0.4 : 1) * (s.fade < 0.999 ? s.fade : 1);
+			const o = s.fade < 0.999 ? s.fade : 1;
 			const tr = o < 0.999; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } m.opacity = o;
 		});
 		if (P.id === 'queues') barMat.color.setHex(look.metal).lerp(c1, Math.max(0, s.lit));
@@ -390,16 +393,13 @@ export function createScene(canvas, wrap) {
 	/* Where the label of a block is on the screen */
 	const LA = {}; for (const [id, P] of Object.entries(parts)) { const b = P.b; LA[id] = new T.Vector3(b.x, P.top + 0.5, b.z);
 		if (b.k === 'tray') LA[id].set(b.x, P.top, b.z + b.d / 2 + 0.2); if (b.k === 'cores' || b.k === 'nss') LA[id].set(b.x, P.top - 1, b.z + b.d / 2 + 0.3);
-		if (b.k === 'plate') LA[id].set(b.x + b.w / 2, P.top - 0.1, b.z + b.d / 2); if (id === 'ant') LA[id].set(b.x - 1, 1.4, b.z + 4.6); if (id === 'ddr') LA[id].set(b.x, P.top, b.z); if (id === 'ce') LA[id].set(b.x, P.top - 0.6, b.z + 1); }
+		if (b.k === 'step') LA[id].set(16.9, P.top, b.z); if (id === 'ant') LA[id].set(b.x - 1, 1.4, b.z + 4.6); if (id === 'ddr') LA[id].set(b.x, P.top, b.z); if (id === 'ce') LA[id].set(b.x, P.top - 0.6, b.z + 1); }
 	function project(id, out) { v.copy(LA[id]); if (id === 'ce' && parts.ce.lit?.length) v.x = CE_X(parts.ce.lit[0]); v.project(camera); out.x = (v.x + 1) / 2 * w; out.y = (1 - v.y) / 2 * h; out.on = v.z < 1 && parts[id].g.visible; return out; }
 
 	const ray = new T.Raycaster(), nd = new T.Vector2();
 	function pick(x, y) {
 		nd.set(x / w * 2 - 1, 1 - y / h * 2); ray.setFromCamera(nd, camera);
-		const r = ray.intersectObjects(hits, false).filter(q => q.object.parent.visible);
-		const solid = r.find(q => BLOCKS[q.object.userData.id].k !== 'plate') || r[0];
-		const plate = r.find(q => BLOCKS[q.object.userData.id].k === 'plate');
-		return (plate && plate === r[0] ? plate : solid)?.object.userData.id || null;
+		return ray.intersectObjects(hits, false).find(q => q.object.parent.visible)?.object.userData.id || null;
 	}
 
 	return {
@@ -410,6 +410,9 @@ export function createScene(canvas, wrap) {
 		select(id) { sel = id; dirty = true; },
 		fit: now => step && fit(track.steps.indexOf(step), now),
 		zoom(f) { off.subVectors(camera.position, controls.target).multiplyScalar(f); const l = off.length(); if (l > 14 && l < 230) { camera.position.copy(controls.target).add(off); follow = false; flying = false; dirty = true; wrap.dispatchEvent(new CustomEvent('free')); } },
+		/* What a drag does: turn the model or move it. The other mouse button and two fingers do the other. */
+		set turns(on) { controls.mouseButtons.LEFT = on ? 0 : 2; controls.mouseButtons.RIGHT = on ? 2 : 0; controls.touches.ONE = on ? 0 : 1; },
+		move(dx, dy) { const k = 2 * camera.position.distanceTo(controls.target) * Math.tan(camera.fov * RAD / 2) / h; rt.setFromMatrixColumn(camera.matrix, 0).multiplyScalar(-dx * k); upv.setFromMatrixColumn(camera.matrix, 1).multiplyScalar(dy * k); off.addVectors(rt, upv); camera.position.add(off); controls.target.add(off); follow = false; flying = false; dirty = true; wrap.dispatchEvent(new CustomEvent('free')); },
 		turn(a, e) { off.subVectors(camera.position, controls.target); const d = off.length(); let az = Math.atan2(off.x, off.z) + a, el = Math.asin(off.y / d) + e; el = Math.max(8 * RAD, Math.min(88 * RAD, el)); camera.position.set(Math.sin(az) * Math.cos(el), Math.sin(el), Math.cos(az) * Math.cos(el)).multiplyScalar(d).add(controls.target); follow = false; flying = false; dirty = true; wrap.dispatchEvent(new CustomEvent('free')); },
 		skip(t = 60) { clock = t; dirty = true; },
 		redraw() { dirty = true; },

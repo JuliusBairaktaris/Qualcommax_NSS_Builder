@@ -1,6 +1,7 @@
 import { BLOCKS, NUM, PR, STORIES, WORDS } from './data.js';
 import { busiest, touched, visible, blockOf } from './paths.js';
 import { drawing } from './flat.js';
+import { panZoom } from './panzoom.js';
 
 const $ = s => document.querySelector(s), doc = document.documentElement;
 const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch { /* private mode */ } } };
@@ -10,7 +11,7 @@ const shown = k => { const n = WORDS[k][0]; return /^(Arm|AQL|FQ|CoDel|ECN|DSCP|
 /* Text with words that explain themselves. A word is marked once per text. */
 const rich = s => { const seen = new Set(); return esc(s).replace(/\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/g, (_, k, t) => { const w = t || shown(k); if (seen.has(k)) return w; seen.add(k); return '<button type="button" class="term" data-w="' + k + '">' + w + '</button>'; }); };
 
-const reduce = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 820px)'), darkQ = matchMedia('(prefers-color-scheme: dark)');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)'), narrow = matchMedia('(max-width: 820px)'), darkQ = matchMedia('(prefers-color-scheme: dark)'), coarse = matchMedia('(pointer: coarse)');
 const hasGL = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch { return false; } })();
 const S = { view: 'stories', story: 0, track: 0, step: 0, playing: false, moving: !reduce.matches, speed: 1, mode: null, sel: null, p: 0 };
 S.mode = hasGL && !(store.get('hiw-mode') === 'flat') && (!reduce.matches || store.get('hiw-mode') === '3d') ? '3d' : 'flat';
@@ -37,13 +38,13 @@ labels.addEventListener('click', e => { const b = e.target.closest('.lb'); if (b
 
 async function start3d() {
 	if (scene) return scene;
-	loading ??= import('./scene.js').then(m => { scene = m.createScene(gl, stage); }).catch(e => { console.warn('3D is not available:', e.message); fallback('Your browser cannot show the 3D model. This is the same model as a flat drawing.'); });
+	loading ??= import('./scene.js').then(m => { scene = m.createScene(gl, stage); scene.turns = turns; }).catch(e => { console.warn('3D is not available:', e.message); fallback('Your browser cannot show the 3D model. This is the same model as a flat drawing.'); });
 	await loading; return scene;
 }
 function fallback(t) { S.mode = 'flat'; $('#note').hidden = false; $('#note').textContent = t; showMode(); }
 gl.addEventListener('webglcontextlost', e => { e.preventDefault(); scene = null; loading = Promise.reject(new Error('lost')); loading.catch(() => {}); fallback('The 3D view has stopped. This is the same model as a flat drawing.'); });
 
-function pads() { return narrow.matches ? { l: 6, r: 6, t: 0, b: 62 } : { l: 20, r: 66, t: 0, b: 110 }; }
+function pads() { return narrow.matches ? { l: 6, r: 6, t: 40, b: 62 } : { l: 20, r: 66, t: 0, b: 110 }; }
 function resize() { if (scene && S.mode === '3d' && stage.clientWidth) { scene.resize(stage.clientWidth, stage.clientHeight, pads()); if (scene.follow) scene.fit(true); } if (S.mode === 'flat') drawFlat(); for (const l of order) l.w = 0; keep.length = 0; wake(); }
 new ResizeObserver(resize).observe(stage);
 
@@ -51,12 +52,21 @@ async function showMode() {
 	const three = S.mode === '3d';
 	gl.hidden = labels.hidden = !three; flat.hidden = three;
 	$('#b-flat span').textContent = three ? 'Flat' : '3D'; $('#b-flat').setAttribute('aria-label', three ? 'Show the flat drawing' : 'Show the 3D model');
-	$('#b-flat').hidden = !hasGL; for (const b of ['#b-follow', '#b-in', '#b-out']) $(b).hidden = !three;
+	$('#b-flat').hidden = !hasGL; $('#b-turn').hidden = !three; $('#b-follow').title = three ? 'Show all and follow the frame (R)' : 'Show all (R)'; $('#b-follow').setAttribute('aria-label', three ? 'Follow the frame' : 'Show all'); followed(); how();
 	if (three) { if (!(await start3d()) || S.mode !== '3d') return; $('#note').hidden = true; scene.setTheme(dark()); scene.resize(stage.clientWidth, stage.clientHeight, pads()); scene.setTrack(story(), track()); scene.setStep(S.step, !S.moving); scene.fit(true); lightLabels(); }
 	else { if (reduce.matches && hasGL && $('#note').hidden) { $('#note').hidden = false; $('#note').textContent = 'Your system asks for less movement, so this is the still drawing.'; } drawFlat(); }
 	wake();
 }
-function drawFlat() { flat.classList.toggle('moving', S.moving); flat.innerHTML = drawing(story(), track(), S.step, { near: narrow.matches, sel: S.sel }); }
+/* How to move and zoom, for the picture and the kind of pointer in use */
+function how() {
+	const e = $('#how'), three = S.mode === '3d'; if (!e) return;
+	e.textContent = coarse.matches ? three ? 'One finger turns the model. Two fingers move and zoom it.' : 'One finger moves the drawing. Two fingers zoom it.'
+		: !three ? 'Drag to move the drawing. The wheel zooms.' : turns ? 'Drag to turn the model. Drag with the right button to move it. The wheel zooms.' : 'Drag to move the model. Drag with the right button to turn it. The wheel zooms.';
+	e.textContent += coarse.matches ? ' The first button shows all again.' : ' The key R shows all again.';
+}
+let turns = true;
+const paper = panZoom(flat, { pads: () => { const up = $('#note').offsetHeight; return narrow.matches ? { l: 4, r: 4, t: 54 + up, b: 36 } : { l: 8, r: 62, t: 4 + up, b: 42 }; }, changed: () => followed() });
+function drawFlat() { flat.classList.toggle('moving', S.moving); flat.innerHTML = drawing(story(), track(), S.step, { near: narrow.matches, sel: S.sel }); paper.draw(); }
 flat.addEventListener('click', e => { const g = e.target.closest('[data-id]'); select(g ? g.dataset.id : null); });
 
 function lightLabels() {
@@ -115,7 +125,7 @@ const seconds = st => Math.max(6.5, plain(st.t).split(' ').length * 0.34 + 2);
 $('.stories').innerHTML = STORIES.map((s, i) => '<button type="button" data-i="' + i + '" title="' + esc(s.n) + '"><i>' + (i + 1) + '</i>' + esc(s.s) + '</button>').join('');
 $('.stories').onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.i, 0, 0); };
 let dotNow = null;
-function pick(s, t, i, keep) { S.story = s; S.track = t; S.step = i; S.p = 0; if (!keep) { S.moving = !reduce.matches; } S.sel = null; $('#block').hidden = true; if (scene && S.mode === '3d') { scene.follow = true; scene.setTrack(story(), track()); scene.select(null); } panel(); stepped(); }
+function pick(s, t, i, keep) { S.story = s; S.track = t; S.step = i; S.p = 0; if (!keep) { S.moving = !reduce.matches; } S.sel = null; $('#block').hidden = true; paper.reset(); if (scene) scene.follow = true; followed(); if (scene && S.mode === '3d') { scene.setTrack(story(), track()); scene.select(null); } panel(); stepped(); }
 function go(i, auto) { const n = track().steps.length; i = Math.max(0, Math.min(n - 1, i)); if (i === S.step && !auto) { S.p = 0; } S.step = i; S.p = 0; if (!auto) { S.playing = false; S.moving = !reduce.matches; } stepped(); }
 function stepped() {
 	if (scene && S.mode === '3d') { scene.setStep(S.step, reduce.matches && !S.playing); lightLabels(); } else if (S.mode === 'flat') drawFlat();
@@ -136,11 +146,15 @@ $('#dots').onclick = e => { const b = e.target.closest('button'); if (b) go(+b.d
 $('#b-prev').onclick = () => go(S.step - 1); $('#b-next').onclick = () => go(S.step + 1); $('#b-play').onclick = toggle;
 const SPEEDS = [0.5, 1, 2]; const speed = () => { S.speed = SPEEDS[(SPEEDS.indexOf(S.speed) + 1) % 3]; $('#b-speed').textContent = S.speed + 'x'; $('#b-speed').setAttribute('aria-label', 'Speed ' + S.speed); wake(); };
 $('#b-speed').onclick = speed;
-$('#b-follow').onclick = () => { if (scene) { scene.follow = true; followed(); wake(); } };
-$('#b-in').onclick = () => { scene?.zoom(0.8); wake(); }; $('#b-out').onclick = () => { scene?.zoom(1.25); wake(); };
+/* The same buttons and keys move and zoom both pictures. */
+const three = () => S.mode === '3d';
+const zoom = f => { three() ? scene?.zoom(f) : paper.zoom(f); wake(); }, move = (x, y) => { three() ? scene?.move(x, y) : paper.move(x, y); wake(); };
+$('#b-follow').onclick = () => { if (!three()) paper.reset(); else if (scene) scene.follow = true; followed(); wake(); };
+$('#b-in').onclick = () => zoom(0.8); $('#b-out').onclick = () => zoom(1.25);
+$('#b-turn').onclick = () => { turns = !turns; if (scene) scene.turns = turns; $('#b-turn').setAttribute('aria-pressed', !turns); gl.classList.toggle('mv', !turns); how(); };
 $('#b-flat').onclick = flip;
 function flip() { if (!hasGL) return; S.mode = S.mode === '3d' ? 'flat' : '3d'; store.set('hiw-mode', S.mode); $('#note').hidden = true; showMode(); }
-const followed = () => $('#b-follow').setAttribute('aria-pressed', !!scene?.follow);
+function followed() { $('#b-follow').setAttribute('aria-pressed', S.mode === '3d' ? !!scene?.follow : !paper.free); }
 stage.addEventListener('free', () => { followed(); wake(); });
 
 /* a tap on the model */
@@ -148,12 +162,18 @@ let down = null; const pt = e => { const r = gl.getBoundingClientRect(); return 
 gl.addEventListener('pointerdown', e => { down = [...pt(e), performance.now()]; wake(); });
 gl.addEventListener('pointerup', e => { const p = pt(e); if (down && Math.hypot(p[0] - down[0], p[1] - down[1]) < 7 && performance.now() - down[2] < 600) select(scene?.pick(...p) ?? null); down = null; wake(); });
 gl.addEventListener('pointermove', e => { if (e.buttons) wake(); }); gl.addEventListener('wheel', wake, { passive: true });
+/* The names lie above the model: a drag or a wheel that starts on one is for the model. */
+const held = new Map();
+labels.addEventListener('pointerdown', e => { held.set(e.pointerId, [e.clientX, e.clientY]); });
+labels.addEventListener('pointermove', e => { const a = held.get(e.pointerId); if (!a || !e.buttons || Math.hypot(e.clientX - a[0], e.clientY - a[1]) < 5) return; held.delete(e.pointerId); const { pointerId, pointerType, isPrimary, buttons, clientX, clientY, ctrlKey, metaKey, shiftKey } = e; gl.dispatchEvent(new PointerEvent('pointerdown', { pointerId, pointerType, isPrimary, buttons, clientX, clientY, pageX: e.pageX, pageY: e.pageY, ctrlKey, metaKey, shiftKey, button: { 2: 2, 4: 1 }[buttons] || 0 })); });
+for (const t of ['pointerup', 'pointercancel']) labels.addEventListener(t, e => held.delete(e.pointerId));
+labels.addEventListener('wheel', e => { e.preventDefault(); gl.dispatchEvent(new WheelEvent('wheel', e)); }, { passive: false });
 
 /* ---- text beside the model ---- */
 function panel() {
 	const st = story();
-	$('#panel').innerHTML = '<h2>' + esc(st.n) + '</h2><p class="intro">' + rich(st.t) + '</p><div class="chips tracks" role="group" aria-label="Path">' + st.tracks.map((t, i) => '<button type="button" data-t="' + i + '" aria-pressed="' + (i === S.track) + '">' + esc(t.n) + '</button>').join('') + '</div><div class="step" id="step" aria-live="polite"></div><ol class="steps">' + track().steps.map((x, i) => '<li><button type="button" data-i="' + i + '">' + esc(x.h) + '</button></li>').join('') + '</ol><button type="button" class="more" id="more"></button><p class="fine">Tap a block to see what it does. The drawing shows how the parts are connected, not where they are on the chip. The driver is in this <a href="' + PR + '">pull request</a>.</p>';
-	$('#panel').scrollTop = 0;
+	$('#panel').innerHTML = '<h2>' + esc(st.n) + '</h2><p class="intro">' + rich(st.t) + '</p><div class="chips tracks" role="group" aria-label="Path">' + st.tracks.map((t, i) => '<button type="button" data-t="' + i + '" aria-pressed="' + (i === S.track) + '">' + esc(t.n) + '</button>').join('') + '</div><div class="step" id="step" aria-live="polite"></div><ol class="steps">' + track().steps.map((x, i) => '<li><button type="button" data-i="' + i + '">' + esc(x.h) + '</button></li>').join('') + '</ol><button type="button" class="more" id="more"></button><p class="fine" id="how"></p><p class="fine">Tap a block to see what it does. The drawing shows how the parts are connected, not where they are on the chip. The driver is in this <a href="' + PR + '">pull request</a>.</p>';
+	$('#panel').scrollTop = 0; how();
 }
 $('#panel').onclick = e => {
 	const b = e.target.closest('button'); if (!b) return;
@@ -207,11 +227,13 @@ addEventListener('keydown', e => {
 	if (S.view !== 'stories') return;
 	const k = e.key; let used = true;
 	if (k === ' ' && !e.target.closest('button, a, summary')) toggle();
+	else if (e.shiftKey && k.startsWith('Arrow')) move({ ArrowLeft: 60, ArrowRight: -60 }[k] || 0, { ArrowUp: 60, ArrowDown: -60 }[k] || 0);
 	else if (k === 'ArrowRight') go(S.step + 1); else if (k === 'ArrowLeft') go(S.step - 1);
 	else if (/^[1-5]$/.test(k)) pick(+k - 1, 0, 0);
 	else if (k === 'p' || k === 'k') toggle(); else if (k === 's') speed(); else if (k === 'f') flip(); else if (k === 't') $('#theme').click();
 	else if (k === 'r') $('#b-follow').click(); else if (k === '+' || k === '=') $('#b-in').click(); else if (k === '-') $('#b-out').click();
-	else if ('wasd'.includes(k) && scene) { scene.turn({ a: -0.12, d: 0.12 }[k] || 0, { w: 0.08 }[k] || 0); wake(); }
+	else if (k === 'm' && three()) $('#b-turn').click();
+	else if ('wad'.includes(k) && three() && scene) { scene.turn({ a: -0.12, d: 0.12 }[k] || 0, { w: 0.08 }[k] || 0); wake(); }
 	else used = false;
 	if (used) e.preventDefault();
 });
@@ -230,10 +252,17 @@ function numbers() {
 }
 
 /* ---- everything as text ---- */
+const ALL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+/* The wheel scrolls this page. With Ctrl it zooms the drawing under the pointer. */
+function paperOf(d) {
+	const sheet = d.querySelector('.sheet'), all = d.querySelector('[data-z="0"]'), p = panZoom(sheet, { wheel: e => e.ctrlKey || e.metaKey, touch: false, changed: f => { all.hidden = !f; sheet.classList.toggle('free', f); } });
+	d.lastChild.onclick = e => { const b = e.target.closest('button'); if (b) +b.dataset.z ? p.zoom(+b.dataset.z) : p.reset(); };
+	const b = sheet.firstChild.viewBox.baseVal; sheet.style.aspectRatio = b.width + '/' + b.height; new ResizeObserver(() => p.draw()).observe(sheet);
+}
 function prose() {
 	const b = Object.entries(BLOCKS);
-	return '<h2>The whole page as text</h2><p>The same stories, with one flat drawing for each path.</p><ol class="toc">' + STORIES.map(s => '<li><a href="#text/' + s.id + '">' + esc(s.n) + '</a></li>').join('') + '<li><a href="#text/blocks">The blocks</a></li><li><a href="#text/words">Words</a></li></ol>' +
-	STORIES.map((s, i) => '<h2 id="t-' + s.id + '">' + (i + 1) + '. ' + esc(s.n) + '</h2><p>' + rich(s.t) + '</p>' + s.tracks.map((t, j) => '<h3>' + esc(t.n) + '</h3><div class="draw">' + drawing(s, t, null, { id: 'x' + i + '-' + j }) + '</div><ol>' + t.steps.map(x => '<li><b>' + esc(x.h) + '.</b> ' + esc(plain(x.t)) + ' <span class="muted">' + esc(whoText(x)) + '</span>' + (x.cmd ? '<br><code>' + esc(x.cmd) + '</code>' : '') + '</li>').join('') + '</ol>').join('')).join('') +
+	return '<h2>The whole page as text</h2><p>The same stories, with one flat drawing for each path. Its buttons zoom it. ' + (coarse.matches ? 'Then a finger moves it.' : 'Drag to move it. Ctrl and the wheel zoom it too.') + '</p><ol class="toc">' + STORIES.map(s => '<li><a href="#text/' + s.id + '">' + esc(s.n) + '</a></li>').join('') + '<li><a href="#text/blocks">The blocks</a></li><li><a href="#text/words">Words</a></li></ol>' +
+	STORIES.map((s, i) => '<h2 id="t-' + s.id + '">' + (i + 1) + '. ' + esc(s.n) + '</h2><p>' + rich(s.t) + '</p>' + s.tracks.map((t, j) => '<h3>' + esc(t.n) + '</h3><div class="draw"><div class="roll"><div class="sheet">' + drawing(s, t, null, { id: 'x' + i + '-' + j }) + '</div></div><div class="strip-btn"><button type="button" data-z="0.8" aria-label="Zoom in">+</button><button type="button" data-z="1.25" aria-label="Zoom out">−</button><button type="button" data-z="0" aria-label="Show all" hidden>' + ALL + '</button></div></div><ol>' + t.steps.map(x => '<li><b>' + esc(x.h) + '.</b> ' + esc(plain(x.t)) + ' <span class="muted">' + esc(whoText(x)) + '</span>' + (x.cmd ? '<br><code>' + esc(x.cmd) + '</code>' : '') + '</li>').join('') + '</ol>').join('')).join('') +
 	'<h2 id="t-blocks">The blocks</h2><dl>' + b.map(([, x]) => '<dt>' + esc(x.n) + '</dt><dd>' + esc(plain(x.t)) + (x.c ? ' <code>' + esc(x.c.switchdev || x.c['*']) + '</code>' : '') + '</dd>').join('') + '</dl>' +
 	'<h2 id="t-words">Words</h2><dl>' + Object.values(WORDS).sort((a, c) => a[0].localeCompare(c[0])).map(([n, t]) => '<dt>' + esc(n) + '</dt><dd>' + esc(t) + '</dd>').join('') + '</dl><p class="muted">The 3D view uses three.js, under the <a href="vendor/LICENSE">MIT licence</a>. This page loads nothing from other sites.</p>';
 }
@@ -250,7 +279,7 @@ async function route() {
 		if (s >= 0) { S.story = s; S.track = Math.max(0, t); S.step = Math.max(0, Math.min(track().steps.length - 1, (c | 0) - 1)); S.p = 0; }
 		panel(); await showMode(); stepped(); followed();
 	} else if (v === 'numbers') { if (!$('#v-numbers').firstChild) $('#v-numbers').innerHTML = numbers(); scrollTo(0, 0); }
-	else if (v === 'text') { if (!$('#v-text').firstChild) $('#v-text').innerHTML = prose(); const h = b && document.getElementById('t-' + b); h ? h.scrollIntoView() : scrollTo(0, 0); }
+	else if (v === 'text') { if (!$('#v-text').firstChild) { $('#v-text').innerHTML = prose(); $('#v-text').querySelectorAll('.draw').forEach(paperOf); } const h = b && document.getElementById('t-' + b); h ? h.scrollIntoView() : scrollTo(0, 0); }
 	else { if (!map) { const m = await import('./map.js'); map = m.createMap($('#map'), () => reduce.matches); $('#map').addEventListener('open', e => history.replaceState(null, '', '#map/' + encodeURIComponent(e.detail))); } map.resize(); map.open(b && b !== '' ? b : 'IPQ8074', !b); if (!b) scrollTo(0, 0); }
 }
 addEventListener('hashchange', route);

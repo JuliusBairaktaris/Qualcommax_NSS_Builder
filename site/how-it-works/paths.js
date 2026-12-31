@@ -8,7 +8,9 @@ CE10.x = CE_X(10); CE11.x = CE_X(11);
 export const baseId = s => s.replace(/[-+]$/, '');
 export const RANK = { h: 1, n: 2, a: 3 };
 
-const SOFT = new Set(['arm', 'drv', 'm80211', 'stack']);
+export const SOFT = new Set(['arm', 'drv', 'm80211', 'stack']);
+/* The way in (-) and the way out (+) over the steps of the software, from the middle of the block. */
+export const LANE = { '-': -4.9, '+': -3.25 };
 
 /* The block an id stands for: CE10 and CE11 are parts of one. */
 export const blockOf = id => /^ce1/.test(id) ? 'ce' : id;
